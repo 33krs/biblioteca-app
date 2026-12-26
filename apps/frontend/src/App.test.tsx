@@ -60,6 +60,22 @@ describe('App - carga de la estantería', () => {
     expect(screen.getByText(EMPTY)).toBeTruthy();
   });
 
+  it('solo permite añadir libros cuando la estantería ya cargó', async () => {
+    let respond!: (books: UserBook[]) => void;
+    vi.mocked(api.fetchShelf).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    vi.mocked(api.addBook).mockResolvedValue({ ...dune, id: 'ub2' });
+    render(<App />);
+    await settle();
+    const add = screen.getByRole('button', { name: 'Añadir libro' }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
+
+    await act(async () => respond([dune]));
+    expect(add.disabled).toBe(false);
+    await act(() => useLibraryStore.getState().addBook({ title: 'Dune', author: 'Frank Herbert' }));
+
+    expect(useLibraryStore.getState().books.map((b) => b.id)).toEqual(['ub1', 'ub2']);
+  });
+
   it('al cerrar sesión borra los libros de la memoria', async () => {
     vi.mocked(api.fetchShelf).mockResolvedValue([dune]);
     render(<App />);

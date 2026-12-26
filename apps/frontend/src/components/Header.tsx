@@ -48,7 +48,12 @@ export default function Header({
             className="field pl-10"
           />
         </div>
-        <button type="button" onClick={onAdd} className="btn btn-primary flex-1 sm:flex-none">
+        <button
+          type="button"
+          onClick={onAdd}
+          disabled={!loaded}
+          className="btn btn-primary flex-1 sm:flex-none"
+        >
           <Plus size={20} aria-hidden="true" /> Añadir libro
         </button>
         <button
