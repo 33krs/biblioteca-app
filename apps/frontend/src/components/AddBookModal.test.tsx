@@ -84,6 +84,49 @@ describe('AddBookModal - búsqueda', () => {
   });
 });
 
+describe('AddBookModal - cierre con datos escritos', () => {
+  function open() {
+    const onClose = vi.fn();
+    render(<AddBookModal onClose={onClose} onAdd={async () => {}} />);
+    return onClose;
+  }
+  const escape = () => fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+  const type = () =>
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'El Aleph' } });
+
+  it('se cierra directo si no hay nada escrito', () => {
+    const onClose = open();
+
+    escape();
+
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it.each(['Escape', 'el botón Cerrar'])('pregunta antes de descartar con %s', (way) => {
+    const onClose = open();
+    type();
+
+    if (way === 'Escape') escape();
+    else fireEvent.click(screen.getByLabelText('Cerrar'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByText('Descartar'));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it('permite seguir editando sin perder lo escrito', () => {
+    const onClose = open();
+    type();
+    escape();
+
+    fireEvent.click(screen.getByText('Seguir editando'));
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('El Aleph');
+    expect(document.activeElement).toBe(screen.getByLabelText('Título'));
+  });
+});
+
 describe('AddBookModal - foco', () => {
   it('empieza en el buscador, no en el botón de cerrar', () => {
     render(<AddBookModal onClose={() => {}} onAdd={async () => {}} />);

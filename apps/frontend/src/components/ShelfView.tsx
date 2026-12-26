@@ -17,6 +17,9 @@ interface Props {
   onSelect: SelectBook;
   onAdd: () => void;
   onClearSearch: () => void;
+  /** Books that match the search but are hidden by the filter. */
+  matchesElsewhere?: number;
+  onShowAll?: () => void;
 }
 
 function bookLabel({ book, status, rating }: UserBook): string {
@@ -24,10 +27,10 @@ function bookLabel({ book, status, rating }: UserBook): string {
   return `${book.title}, de ${book.author}. ${STATUS_LABEL[status]}${rated}`;
 }
 
-const GRID = 'grid gap-y-10 grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))]';
+const GRID = 'grid gap-y-10 grid-cols-[repeat(auto-fill,minmax(min(6.75rem,100%),1fr))]';
 const COVER_ROWS = {
   regular: `${GRID} sm:grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))]`,
-  large: `${GRID} grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]`,
+  large: `${GRID} grid-cols-[repeat(auto-fill,minmax(min(9.5rem,100%),1fr))] sm:grid-cols-[repeat(auto-fill,minmax(14rem,1fr))]`,
 };
 
 interface RowProps {
@@ -43,8 +46,9 @@ function CoverRow({
 }: RowProps & { size?: keyof typeof COVER_ROWS; showStatus?: boolean }) {
   return (
     <ul className={`shelf pt-2 ${COVER_ROWS[size]}`}>
+      {/* Aligned to the bottom so that sub-pixel cover heights do not step the board. */}
       {books.map((userBook) => (
-        <li key={userBook.id}>
+        <li key={userBook.id} className="flex flex-col justify-end">
           <div className="px-1.5 sm:px-2.5">
             <button
               type="button"
@@ -149,6 +153,8 @@ export default function ShelfView({
   onSelect,
   onAdd,
   onClearSearch,
+  matchesElsewhere = 0,
+  onShowAll,
 }: Props) {
   // Spines need room and a precise pointer; phones get covers instead.
   const showSpines = useMediaQuery('(min-width: 640px)');
@@ -173,10 +179,21 @@ export default function ShelfView({
       <EmptyShelf>
         {search ? (
           <>
-            <p className="max-w-full break-words text-lg">Ningún libro coincide con «{search}».</p>
-            <button type="button" onClick={onClearSearch} className="btn btn-secondary">
-              Borrar búsqueda
-            </button>
+            <p className="max-w-full break-words text-lg">
+              {filter === 'ALL'
+                ? `Ningún libro coincide con «${search}».`
+                : `Ningún libro de «${STATUS_LABEL[filter]}» coincide con «${search}».`}
+            </p>
+            <div className="flex flex-wrap gap-3">
+              {matchesElsewhere > 0 && (
+                <button type="button" onClick={onShowAll} className="btn btn-primary">
+                  Buscar en todos ({matchesElsewhere})
+                </button>
+              )}
+              <button type="button" onClick={onClearSearch} className="btn btn-secondary">
+                Borrar búsqueda
+              </button>
+            </div>
           </>
         ) : (
           <p className="text-lg">

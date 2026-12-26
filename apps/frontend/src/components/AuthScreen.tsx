@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import AuthLayout from './AuthLayout';
 import ErrorNotice from './ErrorNotice';
@@ -13,9 +13,17 @@ export default function AuthScreen() {
   const [error, setError] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const switched = useRef(false);
+
+  // The control that changed the mode may be gone: continue in the new form.
+  useEffect(() => {
+    if (switched.current) formRef.current?.querySelector('input')?.focus();
+  }, [mode]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setInfo(null);
     setSubmitting(true);
@@ -26,7 +34,10 @@ export default function AuthScreen() {
         await register(email, password, name.trim() || undefined);
       } else {
         await forgotPassword(email);
-        setInfo('Si el email existe, te enviamos instrucciones para reestablecer la contraseña.');
+        setInfo(
+          'Si el email existe, te enviamos instrucciones para restablecer la contraseña. ' +
+            'Revisa también la carpeta de spam.',
+        );
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Algo salió mal');
@@ -36,6 +47,7 @@ export default function AuthScreen() {
   }
 
   function switchMode(next: 'login' | 'register' | 'forgot') {
+    switched.current = true;
     setMode(next);
     setError(null);
     setInfo(null);
@@ -43,14 +55,14 @@ export default function AuthScreen() {
 
   return (
     <AuthLayout>
-      <h1 className="heading text-4xl">Mi biblioteca</h1>
+      <h1 className="heading text-[min(2.25rem,11vw)] leading-tight">Mi biblioteca</h1>
       <p className="mb-8 mt-3 text-lg text-soft">
         {mode === 'login' && 'Inicia sesión para ver tu estantería.'}
         {mode === 'register' && 'Crea una cuenta para empezar tu estantería.'}
-        {mode === 'forgot' && 'Te enviamos un link para elegir una contraseña nueva.'}
+        {mode === 'forgot' && 'Te enviamos un enlace para elegir una contraseña nueva.'}
       </p>
 
-      <form onSubmit={submit} className="space-y-5">
+      <form ref={formRef} onSubmit={submit} className="space-y-5">
         {mode === 'register' && (
           <div>
             <label htmlFor="auth-name" className="label">
@@ -58,7 +70,6 @@ export default function AuthScreen() {
             </label>
             <input
               id="auth-name"
-              aria-label="Nombre"
               value={name}
               onChange={(e) => setName(e.target.value)}
               autoComplete="name"
@@ -94,13 +105,15 @@ export default function AuthScreen() {
         {error && <ErrorNotice message={error} />}
         <div role="status">{info && <p className="font-medium">{info}</p>}</div>
 
-        <button type="submit" disabled={submitting} className="btn btn-primary w-full">
+        <button type="submit" aria-disabled={submitting} className="btn btn-primary w-full">
           {submitting
             ? 'Un momento...'
             : mode === 'login'
             ? 'Entrar'
             : mode === 'register'
             ? 'Crear cuenta'
+            : info
+            ? 'Reenviar instrucciones'
             : 'Enviar instrucciones'}
         </button>
       </form>

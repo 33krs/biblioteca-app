@@ -25,7 +25,7 @@ const SHELVES: [string, string][][] = [
 
 export default function AuthLayout({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[minmax(24rem,2fr)_3fr]">
+    <div className="grid min-h-dvh grid-cols-1 lg:grid-cols-[minmax(24rem,2fr)_3fr]">
       <main className="flex flex-col justify-center bg-surface px-5 py-10 sm:px-12">
         <div className="mx-auto w-full max-w-sm">{children}</div>
       </main>

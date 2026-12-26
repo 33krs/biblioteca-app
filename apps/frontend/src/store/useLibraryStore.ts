@@ -21,7 +21,7 @@ interface LibraryState {
   setQuery: (q: string) => void;
   load: () => Promise<void>;
   reset: () => void;
-  addBook: (payload: NewBookPayload) => Promise<void>;
+  addBook: (payload: NewBookPayload) => Promise<UserBook>;
   updateBook: (id: string, patch: Partial<UserBook>) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
   uploadCover: (id: string, file: File) => Promise<void>;
@@ -82,6 +82,7 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     const userBook = await api.addBook(payload);
     const others = get().books.filter((b) => b.id !== userBook.id);
     set({ books: [...others, userBook], error: null, retry: null });
+    return userBook;
   },
 
   updateBook: async (id, patch) => {

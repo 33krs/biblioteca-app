@@ -82,7 +82,7 @@ describe('App - carga de la estantería', () => {
     await settle();
     expect(useLibraryStore.getState().books).toHaveLength(1);
 
-    fireEvent.click(screen.getByLabelText('Cerrar sesión'));
+    fireEvent.click(screen.getByRole('button', { name: 'Salir' }));
     await settle();
 
     expect(useAuthStore.getState().user).toBeNull();
@@ -105,6 +105,7 @@ describe('App - foco al cerrar el detalle', () => {
     vi.mocked(api.updateShelfItem).mockResolvedValue({ ...dune, status: 'TO_READ' });
     await openDune();
 
+    fireEvent.click(screen.getByLabelText('Por leer'));
     fireEvent.click(screen.getByText('Guardar'));
     await settle();
 
@@ -121,5 +122,87 @@ describe('App - foco al cerrar el detalle', () => {
     await settle();
 
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+});
+
+describe('App - búsqueda y filtros', () => {
+  const gabo: UserBook = {
+    ...dune,
+    id: 'ub3',
+    status: 'READ',
+    book: { id: 'b3', title: 'Cien años de soledad', author: 'Gabriel García Márquez' },
+  };
+
+  async function start(books: UserBook[]) {
+    vi.mocked(api.fetchShelf).mockResolvedValue(books);
+    render(<App />);
+    await settle();
+  }
+
+  const search = (value: string) =>
+    fireEvent.change(screen.getByLabelText('Buscar en tu estantería'), { target: { value } });
+  const bookButton = (title: RegExp) => screen.queryByRole('button', { name: title });
+
+  it('encuentra un libro aunque se busque sin tildes', async () => {
+    await start([dune, gabo]);
+
+    search('garcia marquez');
+
+    expect(bookButton(/^Cien años/)).toBeTruthy();
+    expect(bookButton(/^Dune/)).toBeNull();
+  });
+
+  it('anuncia cuántos resultados hay', async () => {
+    await start([dune, gabo]);
+
+    search('dune');
+    expect(screen.getByText('1 resultado')).toBeTruthy();
+    search('zzzz');
+    expect(screen.getByText('Sin resultados')).toBeTruthy();
+  });
+
+  it('si el libro está fuera del filtro, lo dice y permite buscar en todos', async () => {
+    await start([dune, gabo]);
+    fireEvent.click(screen.getByRole('button', { name: /^Leyendo/ }));
+
+    search('soledad');
+
+    expect(screen.getByText('Ningún libro de «Leyendo» coincide con «soledad».')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Buscar en todos (1)' }));
+    expect(bookButton(/^Cien años/)).toBeTruthy();
+  });
+
+  it('al borrar la búsqueda deja el foco en el buscador', async () => {
+    await start([dune]);
+    search('zzzz');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar búsqueda' }));
+
+    expect(document.activeElement).toBe(screen.getByLabelText('Buscar en tu estantería'));
+  });
+
+  it('muestra el libro recién añadido aunque el filtro lo ocultara', async () => {
+    await start([dune]);
+    vi.mocked(api.addBook).mockResolvedValue({
+      ...dune,
+      id: 'ub9',
+      status: 'TO_READ',
+      book: { id: 'b9', title: 'Aura', author: 'Carlos Fuentes' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: /^Leyendo/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir libro' }));
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Aura' } });
+    fireEvent.click(screen.getByText('Añadir a la estantería'));
+    await settle();
+
+    expect(document.activeElement).toBe(bookButton(/^Aura/));
+  });
+
+  it('con la estantería vacía ofrece un solo botón para añadir y ningún buscador', async () => {
+    await start([]);
+
+    expect(screen.getAllByRole('button', { name: /Añadir/ })).toHaveLength(1);
+    expect(screen.queryByLabelText('Buscar en tu estantería')).toBeNull();
   });
 });

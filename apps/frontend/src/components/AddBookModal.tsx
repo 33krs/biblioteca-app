@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import { ApiError, searchBooks } from '../lib/api';
 import type { GoogleBookResult, NewBookPayload } from '../types';
@@ -23,7 +23,16 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
   const [saveError, setSaveError] = useState<{ message: string; requestId: string | null } | null>(
     null,
   );
+  const [confirmingDiscard, setConfirmingDiscard] = useState(false);
+  const titleRef = useRef<HTMLInputElement>(null);
   const id = useId();
+
+  // Typed text is not lost without asking.
+  function requestClose() {
+    if (saving) return;
+    if (title.trim() || author.trim()) setConfirmingDiscard(true);
+    else onClose();
+  }
 
   useEffect(() => {
     if (query.trim().length < 3 || selected) {
@@ -99,9 +108,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
   return (
     <Dialog
       labelledBy={`${id}-title`}
-      onRequestClose={() => {
-        if (!saving) onClose();
-      }}
+      onRequestClose={requestClose}
       className="h-dvh w-full sm:m-auto sm:h-fit sm:max-h-[90dvh] sm:w-[min(48rem,92vw)] sm:rounded-lg"
     >
       <form
@@ -112,12 +119,15 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
         className="p-5 sm:p-8"
       >
         <div className="mb-6 flex items-center justify-between gap-4">
-          <h2 id={`${id}-title`} className="text-2xl font-extrabold sm:text-3xl">
+          <h2
+            id={`${id}-title`}
+            className="min-w-0 text-[min(1.5rem,9vw)] font-extrabold leading-tight sm:text-3xl"
+          >
             Añadir libro
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             disabled={saving}
             aria-label="Cerrar"
             className="btn btn-secondary w-11 shrink-0 px-0"
@@ -126,7 +136,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
           </button>
         </div>
 
-        <div className="grid items-start gap-x-8 gap-y-6 sm:grid-cols-[1fr_13rem]">
+        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-6 sm:grid-cols-[1fr_13rem]">
           <div className="min-w-0 space-y-5">
             {!selected && (
               <div>
@@ -207,6 +217,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
                 Título
               </label>
               <input
+                ref={titleRef}
                 id={`${id}-book-title`}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
@@ -232,7 +243,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
           </div>
 
           {/* The cover is drawn while the reader types. */}
-          <div aria-hidden="true" className="mx-auto w-36 sm:w-full">
+          <div aria-hidden="true" className="mx-auto w-36 max-w-full sm:w-full">
             {title.trim() ? (
               <Cover
                 title={title}
@@ -241,7 +252,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
               />
             ) : (
               <div className="hidden aspect-[2/3] items-end sm:flex rounded-sm border-2 border-dashed border-edge p-4 text-soft">
-                Así se verá la tapa
+                Así se verá la portada
               </div>
             )}
           </div>
@@ -256,9 +267,31 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
           />
         )}
 
-        <button type="submit" disabled={saving} className="btn btn-primary mt-6 w-full sm:w-auto">
-          {saving ? 'Un momento...' : 'Añadir a la estantería'}
-        </button>
+        {confirmingDiscard ? (
+          <div role="group" aria-label="Cambios sin guardar" className="mt-6">
+            <p className="mb-3">Todavía no añadiste este libro.</p>
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                autoFocus
+                onClick={() => {
+                  setConfirmingDiscard(false);
+                  titleRef.current?.focus();
+                }}
+                className="btn btn-primary"
+              >
+                Seguir editando
+              </button>
+              <button type="button" onClick={onClose} className="btn btn-secondary">
+                Descartar
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button type="submit" disabled={saving} className="btn btn-primary mt-6 w-full sm:w-auto">
+            {saving ? 'Un momento...' : 'Añadir a la estantería'}
+          </button>
+        )}
       </form>
     </Dialog>
   );

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import BookDetailPanel from './BookDetailPanel';
 import { ApiError } from '../lib/api';
 import type { UserBook } from '../types';
@@ -190,5 +190,43 @@ describe('foco', () => {
     fireEvent.click(screen.getByText(cancel));
 
     expect(document.activeElement).toBe(screen.getByText('Guardar'));
+  });
+});
+
+describe('detalle: lo que se anuncia y dónde queda el foco', () => {
+  it('empieza en el título del libro, no en el botón de cerrar', () => {
+    renderPanel();
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Rayuela' }));
+  });
+
+  it('Guardar sin cambios cierra sin decir que guardó algo', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByText('Guardar'));
+
+    await waitFor(() => expect(actions.onClose).toHaveBeenCalled());
+    expect(actions.onSave).not.toHaveBeenCalled();
+  });
+
+  it('dice la valoración en números y conserva el foco al quitarla', () => {
+    renderPanel({ rating: 3 });
+    expect(screen.getByText('3 de 5')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Quitar valoración'));
+
+    expect(document.activeElement).toBe(screen.getByLabelText('1 estrella'));
+  });
+
+  it('anuncia dentro del panel que quitó la portada y no pierde el foco', async () => {
+    renderPanel({ customCoverUrl: '/uploads/x.png' });
+
+    fireEvent.click(screen.getByText('Quitar portada'));
+
+    const dialog = screen.getByRole('dialog');
+    expect((await within(dialog).findByText('Portada quitada.')).getAttribute('role')).toBe(
+      'status',
+    );
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Subir portada' }));
   });
 });

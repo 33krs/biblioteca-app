@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent, type RefObject } from 'react';
 import { ImageOff, Star, Upload, X } from 'lucide-react';
 import type { ReadingStatus, UserBook } from '../types';
 import { coverUrlOf, STATUSES, STATUS_LABEL } from '../lib/covers';
@@ -45,8 +45,12 @@ export default function BookDetailPanel({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<'delete' | 'discard' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [coverStatus, setCoverStatus] = useState('');
+  const uploadRef = useRef<HTMLButtonElement>(null);
+  const firstStarRef = useRef<HTMLInputElement>(null);
   const saveRef = useRef<HTMLButtonElement>(null);
-  const refocusSave = useRef(false);
+  // Where focus goes once its current control is gone and buttons are enabled again.
+  const refocus = useRef<RefObject<HTMLButtonElement> | null>(null);
   const id = useId();
 
   const dirty =
@@ -77,13 +81,13 @@ export default function BookDetailPanel({
   // The confirmation buttons disappear when cancelled; keep focus in the footer.
   function cancelConfirmation() {
     setConfirming(null);
-    refocusSave.current = true;
+    refocus.current = saveRef;
   }
 
   useEffect(() => {
-    if (!refocusSave.current) return;
-    refocusSave.current = false;
-    saveRef.current?.focus();
+    if (!refocus.current || busy) return;
+    refocus.current.current?.focus();
+    refocus.current = null;
   });
 
   function requestClose() {
@@ -104,11 +108,28 @@ export default function BookDetailPanel({
       });
       return;
     }
-    void runAction(() => onUploadCover(file), 'upload');
+    setCoverStatus('');
+    void runAction(async () => {
+      await onUploadCover(file);
+      setCoverStatus('Portada actualizada.');
+    }, 'upload');
+  }
+
+  function removeCover() {
+    setCoverStatus('');
+    void runAction(async () => {
+      await onSave({ customCoverUrl: null });
+      setCoverStatus('Portada quitada.');
+      refocus.current = uploadRef; // "Quitar portada" is gone now.
+    });
   }
 
   function save() {
     setConfirming(null);
+    if (!dirty) {
+      onClose();
+      return;
+    }
     void runAction(async () => {
       await onSave({ status, rating, review, notes });
       onClose();
@@ -129,7 +150,8 @@ export default function BookDetailPanel({
     <Dialog
       labelledBy={`${id}-title`}
       onRequestClose={requestClose}
-      className="ml-auto h-dvh w-full sm:w-[min(56rem,92vw)]"
+      // The padding keeps a focused field from hiding behind the sticky footer.
+      className="ml-auto h-dvh w-full scroll-pb-32 sm:w-[min(56rem,92vw)]"
     >
       <form
         className="flex min-h-full flex-col"
@@ -138,12 +160,14 @@ export default function BookDetailPanel({
           save();
         }}
       >
-        <div className="grid flex-1 content-start gap-x-10 gap-y-6 p-5 sm:p-8 md:grid-cols-[15rem_1fr]">
+        <div className="grid flex-1 grid-cols-1 content-start gap-x-10 gap-y-6 p-5 sm:p-8 md:grid-cols-[15rem_1fr]">
           <div className="flex items-start justify-between gap-4 md:col-span-2">
             <div className="min-w-0">
               <h2
                 id={`${id}-title`}
-                className="break-words text-2xl font-extrabold leading-tight sm:text-3xl"
+                tabIndex={-1}
+                data-autofocus
+                className="break-words text-[min(1.5rem,9vw)] font-extrabold leading-tight focus:outline-none sm:text-3xl"
               >
                 {book.title}
               </h2>
@@ -159,7 +183,7 @@ export default function BookDetailPanel({
             </button>
           </div>
 
-          <div className="flex items-end gap-5 md:block">
+          <div className="flex flex-wrap items-end gap-5 md:block">
             <div className="w-32 shrink-0 md:w-full">
               <Cover
                 title={book.title}
@@ -178,6 +202,7 @@ export default function BookDetailPanel({
                 className="hidden"
               />
               <button
+                ref={uploadRef}
                 type="button"
                 disabled={busy}
                 onClick={() => fileInputRef.current?.click()}
@@ -186,27 +211,25 @@ export default function BookDetailPanel({
                 <Upload size={18} aria-hidden="true" /> Subir portada
               </button>
               {userBook.customCoverUrl && (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void runAction(() => onSave({ customCoverUrl: null }))}
-                  className="btn-text"
-                >
+                <button type="button" disabled={busy} onClick={removeCover} className="btn-text">
                   <ImageOff size={18} aria-hidden="true" /> Quitar portada
                 </button>
               )}
               <p className="text-sm text-soft">JPEG, PNG o WebP, hasta 5 MiB.</p>
+              <p role="status" className="text-sm font-semibold">
+                {coverStatus}
+              </p>
             </div>
           </div>
 
           <div className="min-w-0 space-y-6">
             <fieldset>
               <legend className="label">Estado de lectura</legend>
-              <div className="grid grid-cols-3 overflow-hidden rounded-md border border-edge bg-white">
+              <div className="grid grid-cols-[repeat(auto-fit,minmax(min(5.5rem,100%),1fr))] gap-px overflow-hidden rounded-md border border-edge bg-edge">
                 {STATUSES.map((key) => (
                   <label
                     key={key}
-                    className="flex min-h-11 cursor-pointer items-center justify-center border-l border-edge px-2 text-center font-semibold transition-colors duration-150 first-of-type:border-l-0 hover:bg-wall has-[:checked]:bg-cobalt has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:-outline-offset-4 has-[:focus-visible]:outline-mustard"
+                    className="flex min-h-11 cursor-pointer items-center justify-center bg-white px-2 text-center font-semibold transition-colors duration-150 hover:bg-wall has-[:checked]:bg-cobalt has-[:checked]:text-white has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:-outline-offset-4 has-[:focus-visible]:outline-mustard"
                   >
                     <input
                       type="radio"
@@ -224,13 +247,14 @@ export default function BookDetailPanel({
             <fieldset>
               <legend className="label">Mi valoración</legend>
               <div className="flex flex-wrap items-center gap-x-3">
-                <div className="-ml-2 flex">
+                <div className="-ml-2 flex flex-wrap">
                   {[1, 2, 3, 4, 5].map((n) => (
                     <label
                       key={n}
                       className="flex h-11 w-11 cursor-pointer items-center justify-center rounded-md has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-cobalt"
                     >
                       <input
+                        ref={n === 1 ? firstStarRef : undefined}
                         type="radio"
                         name={`${id}-rating`}
                         checked={rating === n}
@@ -250,9 +274,19 @@ export default function BookDetailPanel({
                   ))}
                 </div>
                 {rating !== null ? (
-                  <button type="button" onClick={() => setRating(null)} className="btn-text">
-                    Quitar valoración
-                  </button>
+                  <>
+                    <span className="font-semibold">{rating} de 5</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRating(null);
+                        firstStarRef.current?.focus();
+                      }}
+                      className="btn-text"
+                    >
+                      Quitar valoración
+                    </button>
+                  </>
                 ) : (
                   <span className="text-soft">Sin valorar</span>
                 )}
@@ -291,7 +325,7 @@ export default function BookDetailPanel({
           </div>
         </div>
 
-        <div className="sticky bottom-0 border-t border-edge bg-surface px-5 py-4 sm:px-8">
+        <div className="sticky bottom-0 max-h-[50dvh] overflow-y-auto border-t border-edge bg-surface px-5 py-4 sm:px-8">
           {actionError && (
             <ErrorNotice
               className="mb-4"
@@ -340,7 +374,7 @@ export default function BookDetailPanel({
           )}
 
           {confirming === null && (
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <button
                 ref={saveRef}
                 type="submit"

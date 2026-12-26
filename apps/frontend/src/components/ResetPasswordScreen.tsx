@@ -18,6 +18,7 @@ export default function ResetPasswordScreen({
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (submitting) return;
     setError(null);
     setSubmitting(true);
     try {
@@ -32,7 +33,7 @@ export default function ResetPasswordScreen({
 
   return (
     <AuthLayout>
-      <h1 className="heading text-4xl">Mi biblioteca</h1>
+      <h1 className="heading text-[min(2.25rem,11vw)] leading-tight">Mi biblioteca</h1>
       {success ? (
         <>
           <p role="status" className="mb-8 mt-3 text-lg">
@@ -53,7 +54,7 @@ export default function ResetPasswordScreen({
               autoComplete="new-password"
             />
             {error && <ErrorNotice message={error} />}
-            <button type="submit" disabled={submitting} className="btn btn-primary w-full">
+            <button type="submit" aria-disabled={submitting} className="btn btn-primary w-full">
               {submitting ? 'Un momento...' : 'Guardar contraseña'}
             </button>
           </form>

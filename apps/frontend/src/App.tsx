@@ -10,6 +10,7 @@ import AddBookModal from './components/AddBookModal';
 import AuthScreen from './components/AuthScreen';
 import ResetPasswordScreen from './components/ResetPasswordScreen';
 import { withViewTransition } from './lib/viewTransition';
+import { matchesQuery } from './lib/search';
 import type { ReadingStatus } from './types';
 
 function getResetToken(): string | null {
@@ -74,6 +75,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
   const [addOpen, setAddOpen] = useState(false);
   const [notice, setNotice] = useState('');
   const lastOpened = useRef<string | null>(null);
+  const lastAdded = useRef<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -87,12 +89,9 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
     return () => clearTimeout(timeout);
   }, [notice]);
 
-  const q = query.trim().toLowerCase();
-  const filtered = books.filter(
-    (b) =>
-      (filter === 'ALL' || b.status === filter) &&
-      (b.book.title.toLowerCase().includes(q) || b.book.author.toLowerCase().includes(q)),
-  );
+  const search = query.trim();
+  const matching = books.filter((b) => matchesQuery(b, search));
+  const filtered = matching.filter((b) => filter === 'ALL' || b.status === filter);
 
   const countOf = (status: ReadingStatus) => books.filter((b) => b.status === status).length;
   const counts = {
@@ -118,6 +117,14 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
       document.querySelector<HTMLElement>('h1');
     target?.focus();
   }, [selected]);
+
+  // Runs after the add dialog has handed focus back, so the new book wins.
+  useEffect(() => {
+    if (addOpen || !lastAdded.current) return;
+    const id = CSS.escape(lastAdded.current);
+    lastAdded.current = null;
+    document.querySelector<HTMLElement>(`[data-book="${id}"]`)?.focus();
+  }, [addOpen]);
 
   // The chosen book travels from the shelf into the panel.
   function openBook(id: string, element: HTMLElement) {
@@ -150,6 +157,16 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
       />
 
       <main>
+        <p role="status" className="sr-only">
+          {search &&
+            loaded &&
+            (filtered.length === 0
+              ? 'Sin resultados'
+              : filtered.length === 1
+              ? '1 resultado'
+              : `${filtered.length} resultados`)}
+        </p>
+
         {logoutError && (
           <ErrorNotice className="mb-8" message={logoutError} onRetry={() => void handleLogout()} />
         )}
@@ -176,7 +193,15 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
             query={query}
             onSelect={openBook}
             onAdd={() => setAddOpen(true)}
-            onClearSearch={() => setQuery('')}
+            onClearSearch={() => {
+              setQuery('');
+              document.getElementById('shelf-search')?.focus();
+            }}
+            matchesElsewhere={matching.length - filtered.length}
+            onShowAll={() => {
+              setFilter('ALL');
+              document.getElementById('shelf-search')?.focus();
+            }}
           />
         )}
       </main>
@@ -196,7 +221,14 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
         <AddBookModal
           onClose={() => setAddOpen(false)}
           onAdd={async (payload) => {
-            await addBook(payload);
+            const added = await addBook(payload);
+            const shown =
+              (filter === 'ALL' || filter === added.status) && matchesQuery(added, search);
+            if (!shown) {
+              setFilter('ALL');
+              setQuery('');
+            }
+            lastAdded.current = added.id;
             setNotice(`«${payload.title}» está en tu estantería.`);
           }}
         />
@@ -209,7 +241,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
           onClose={() => setSelectedId(null)}
           onSave={async (patch) => {
             await updateBook(selected.id, patch);
-            setNotice('Cambios guardados.');
+            setNotice(patch.customCoverUrl === null ? 'Portada quitada.' : 'Cambios guardados.');
           }}
           onDelete={async () => {
             await deleteBook(selected.id);
