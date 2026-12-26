@@ -18,7 +18,8 @@ interface Props {
 interface ActionError {
   message: string;
   requestId: string | null;
-  retry: () => Promise<void>;
+  // 'save' submits the form as it is when retrying, not as it was when it failed.
+  retry: 'save' | (() => Promise<void>) | null;
 }
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
@@ -47,7 +48,7 @@ export default function BookDetailPanel({
     review !== (userBook.review ?? '') ||
     notes !== (userBook.notes ?? '');
 
-  async function runAction(action: () => Promise<void>) {
+  async function runAction(action: () => Promise<void>, retry: ActionError['retry'] = action) {
     setBusy(true);
     setActionError(null);
     try {
@@ -56,7 +57,7 @@ export default function BookDetailPanel({
       setActionError({
         message: error instanceof Error ? error.message : 'No se pudo completar la acción',
         requestId: error instanceof ApiError ? error.requestId : null,
-        retry: action,
+        retry,
       });
     } finally {
       setBusy(false);
@@ -73,12 +74,15 @@ export default function BookDetailPanel({
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    void runAction(async () => {
-      if (file.size > MAX_COVER_BYTES) {
-        throw new Error('La portada no puede superar los 5 MiB. Elige una imagen más liviana.');
-      }
-      await onUploadCover(file);
-    });
+    if (file.size > MAX_COVER_BYTES) {
+      setActionError({
+        message: 'La portada no puede superar los 5 MiB. Elige una imagen más liviana.',
+        requestId: null,
+        retry: null,
+      });
+      return;
+    }
+    void runAction(() => onUploadCover(file));
   }
 
   function save() {
@@ -86,7 +90,12 @@ export default function BookDetailPanel({
     void runAction(async () => {
       await onSave({ status, rating, review, notes });
       onClose();
-    });
+    }, 'save');
+  }
+
+  function retryAction() {
+    if (actionError?.retry === 'save') save();
+    else if (actionError?.retry) void runAction(actionError.retry);
   }
 
   function remove() {
@@ -266,7 +275,7 @@ export default function BookDetailPanel({
               className="mb-4"
               message={actionError.message}
               requestId={actionError.requestId}
-              onRetry={() => void runAction(actionError.retry)}
+              onRetry={actionError.retry && retryAction}
             />
           )}
 

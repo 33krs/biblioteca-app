@@ -102,6 +102,6 @@ Books are almost square-cornered (2px). Controls use 6px. The side panel has no 
 
 ### Don't:
 
-- **Don't** cut a title to make it fit; reduce its size or width.
+- **Don't** cut a title to make it fit; reduce its size or width. The only exceptions are titles over 110 characters on a cover and over 58 on a spine, which end in an ellipsis. The full title stays in the button's accessible name and in the panel.
 - **Don't** add wood textures, gold accents or handwriting fonts.
 - **Don't** add a second typeface.

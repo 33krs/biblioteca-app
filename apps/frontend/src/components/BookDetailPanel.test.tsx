@@ -132,3 +132,31 @@ describe('portada', () => {
     expect(actions.onClose).not.toHaveBeenCalled();
   });
 });
+
+describe('reintentar', () => {
+  it('guarda lo que hay escrito ahora, no lo del primer intento', async () => {
+    actions.onSave.mockRejectedValueOnce(new Error('Sin conexión'));
+    renderPanel();
+    fireEvent.change(screen.getByLabelText('Reseña'), { target: { value: 'Primera' } });
+    fireEvent.click(screen.getByText('Guardar'));
+    await screen.findByRole('alert');
+
+    fireEvent.change(screen.getByLabelText('Reseña'), { target: { value: 'Segunda' } });
+    fireEvent.click(screen.getByText('Reintentar'));
+
+    await waitFor(() => expect(actions.onClose).toHaveBeenCalled());
+    expect(actions.onSave.mock.calls[1][0].review).toBe('Segunda');
+  });
+
+  it('no se ofrece para una portada demasiado pesada', async () => {
+    renderPanel();
+    const file = new File(['x'], 'portada.png', { type: 'image/png' });
+    Object.defineProperty(file, 'size', { value: 6 * 1024 * 1024 });
+
+    fireEvent.change(screen.getByLabelText('Archivo de portada'), { target: { files: [file] } });
+
+    expect((await screen.findByRole('alert')).textContent).toContain('5 MiB');
+    expect(screen.queryByText('Reintentar')).toBeNull();
+    expect(actions.onUploadCover).not.toHaveBeenCalled();
+  });
+});
