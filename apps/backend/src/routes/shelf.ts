@@ -87,6 +87,16 @@ async function removeCustomCover(customCoverUrl: string | null): Promise<void> {
   });
 }
 
+// The database change is already committed when this runs, so a failed cleanup
+// is logged instead of being reported to the user as a failed update.
+async function removeObsoleteCover(customCoverUrl: string | null): Promise<void> {
+  try {
+    await removeCustomCover(customCoverUrl);
+  } catch {
+    logSafeEvent('error', 'cover_cleanup_failed', { resource: 'obsolete_cover' });
+  }
+}
+
 // GET /api/shelf - lista los libros del usuario
 router.get(
   '/',
@@ -144,12 +154,14 @@ router.patch(
     const owned = await findOwnedUserBook(id, req.userId!);
     if (!owned) return res.status(404).json({ error: 'No encontrado' });
 
-    const { status, rating, review, notes } = req.body;
+    const { status, rating, review, notes, customCoverUrl } = req.body;
     const userBook = await prisma.userBook.update({
       where: { id },
-      data: { status, rating, review, notes },
+      data: { status, rating, review, notes, customCoverUrl },
       include: { book: true },
     });
+
+    if (customCoverUrl === null) await removeObsoleteCover(owned.customCoverUrl);
 
     res.json(userBook);
   }),
@@ -207,11 +219,7 @@ router.post(
         throw error;
       });
 
-    try {
-      await removeCustomCover(owned.customCoverUrl);
-    } catch {
-      logSafeEvent('error', 'cover_cleanup_failed', { resource: 'obsolete_cover' });
-    }
+    await removeObsoleteCover(owned.customCoverUrl);
 
     res.json(userBook);
   }),

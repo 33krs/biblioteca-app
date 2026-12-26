@@ -1,8 +1,9 @@
 # Mi biblioteca
 
 Aplicación web para gestionar una biblioteca personal con estética de estantería:
-portadas horizontales (con opción de subir tu propia imagen o dejar el título
-escrito a mano), estado de lectura, valoraciones, reseñas y notas.
+cada libro sin portada recibe una tapa tipográfica propia (o puedes subir tu
+imagen), con estado de lectura, valoraciones, reseñas y notas. El sistema visual
+está en `DESIGN.md`.
 
 ## Stack
 
@@ -43,7 +44,7 @@ tu propia estantería (cada usuario solo ve y modifica sus propios libros).
 La sesión usa un JWT de siete días en una cookie `HttpOnly`, limitada a `/api`,
 con `SameSite=Lax` y `Secure` en producción. El frontend no guarda credenciales
 en `localStorage`. El backend entrega además una cookie CSRF legible por el
-frontend; las operaciones autenticadas `POST`, `PATCH` y `DELETE` deben enviar
+frontend (`path=/`, porque la interfaz se sirve desde la raíz); las operaciones autenticadas `POST`, `PATCH` y `DELETE` deben enviar
 su valor en el encabezado `X-CSRF-Token`.
 
 Hace falta definir `JWT_SECRET` en `apps/backend/.env` (ver `.env.example`
@@ -76,7 +77,7 @@ el link, el token o la respuesta del proveedor. El frontend arma la pantalla de
 Al añadir un libro puedes buscarlo por título o autor: el backend consulta la
 API pública de Google Books y te muestra resultados con portada para elegir.
 Si no encuentras el libro, siempre puedes escribir título y autor a mano (en
-ese caso la portada por defecto será el título escrito a mano que ya tenías).
+ese caso la app genera una tapa a partir del título y el autor).
 
 No hace falta ninguna API key para que funcione, pero Google limita las
 peticiones sin key a una cuota más baja por día. Si vas a usar la app seguido,

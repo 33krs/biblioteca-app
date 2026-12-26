@@ -17,3 +17,15 @@ Object.defineProperty(globalThis, 'localStorage', {
 afterEach(() => {
   cleanup();
 });
+
+// jsdom has no modal dialogs. Focus trapping is left to the browser; tests only
+// need the dialog to open and close.
+HTMLDialogElement.prototype.showModal = function showModal() {
+  this.open = true;
+};
+HTMLDialogElement.prototype.close = function close() {
+  this.open = false;
+};
+
+// jsdom does not implement CSS.escape.
+globalThis.CSS ??= { escape: (value: string) => value } as typeof CSS;

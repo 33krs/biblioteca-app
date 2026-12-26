@@ -1,6 +1,7 @@
 import type { UserBook, NewBookPayload, GoogleBookResult } from '../types';
-import { getToken } from './token';
 import { useAuthStore } from '../store/useAuthStore';
+import { addCsrfHeader } from './csrf';
+import { request } from './http';
 
 const BASE = '/api/shelf';
 
@@ -9,6 +10,7 @@ export class ApiError extends Error {
     message: string,
     public readonly code: string | null,
     public readonly requestId: string | null,
+    public readonly status: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -31,20 +33,20 @@ async function apiError(response: Response, fallback: string): Promise<ApiError>
     nonEmptyString(payload.error) ?? fallback,
     nonEmptyString(payload.code),
     nonEmptyString(payload.requestId) ?? nonEmptyString(response.headers.get('X-Request-ID')),
+    response.status,
   );
 }
 
-// Adjunta el token a las rutas de /api/shelf (requieren sesión) y, si el
-// backend responde 401 (token ausente, inválido o expirado), cierra la
-// sesión local para que la UI vuelva a la pantalla de login.
+// Envía las cookies de sesión a las rutas autenticadas y adjunta el token CSRF
+// sólo a las mutaciones. Una respuesta 401 descarta el estado local para que
+// la UI vuelva a la pantalla de login.
 async function authedFetch(input: string, init: RequestInit = {}): Promise<Response> {
-  const token = getToken();
   const headers = new Headers(init.headers);
-  if (token) headers.set('Authorization', `Bearer ${token}`);
+  addCsrfHeader(headers, init.method);
 
-  const res = await fetch(input, { ...init, headers });
+  const res = await request(input, { ...init, headers, credentials: 'include' });
   if (res.status === 401) {
-    useAuthStore.getState().logout();
+    useAuthStore.setState({ user: null });
   }
   return res;
 }
@@ -59,7 +61,7 @@ export async function searchBooks(
   query: string,
   signal?: AbortSignal,
 ): Promise<GoogleBookResult[]> {
-  const res = await fetch(`/api/books/search?q=${encodeURIComponent(query)}`, { signal });
+  const res = await request(`/api/books/search?q=${encodeURIComponent(query)}`, { signal });
   if (!res.ok) {
     throw await apiError(res, `No se pudo buscar en Google Books (HTTP ${res.status})`);
   }

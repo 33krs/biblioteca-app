@@ -39,6 +39,19 @@ beforeEach(() => {
 });
 
 describe('load', () => {
+  it('descarta una respuesta que llega después de cerrar sesión', async () => {
+    let respond!: (books: UserBook[]) => void;
+    vi.mocked(api.fetchShelf).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const pending = useLibraryStore.getState().load();
+
+    useLibraryStore.getState().reset();
+    respond([makeUserBook()]);
+    await pending;
+
+    expect(useLibraryStore.getState().books).toEqual([]);
+    expect(useLibraryStore.getState().loaded).toBe(false);
+  });
+
   it('clears stale recovery controls while a fresh load is pending', async () => {
     seedRecoveryState();
     let resolveFetch!: (books: UserBook[]) => void;
@@ -96,6 +109,40 @@ describe('addBook', () => {
     expect(useLibraryStore.getState().books).toEqual([created]);
     expect(useLibraryStore.getState().error).toBeNull();
     expect(useLibraryStore.getState().retry).toBeNull();
+  });
+});
+
+describe('addBook con un libro que ya está en la estantería', () => {
+  it('no lo duplica: la API devuelve la entrada existente', async () => {
+    const existing = makeUserBook({ status: 'READ' });
+    useLibraryStore.setState({ books: [existing] });
+    vi.mocked(api.addBook).mockResolvedValue(existing);
+
+    await useLibraryStore.getState().addBook({ title: 'Dune', author: 'Frank Herbert' });
+
+    expect(useLibraryStore.getState().books).toEqual([existing]);
+  });
+});
+
+describe('fallos al modificar la estantería', () => {
+  it.each([
+    ['addBook', () => useLibraryStore.getState().addBook({ title: 'A', author: 'B' })],
+    ['updateBook', () => useLibraryStore.getState().updateBook('ub1', { status: 'READ' })],
+    ['deleteBook', () => useLibraryStore.getState().deleteBook('ub1')],
+    ['uploadCover', () => useLibraryStore.getState().uploadCover('ub1', new File([], 'c.png'))],
+  ])('%s avisa a quien lo llamó y deja visibles los libros', async (_name, action) => {
+    const books = [makeUserBook()];
+    useLibraryStore.setState({ books });
+    const failure = new Error('Sin conexión');
+    vi.mocked(api.addBook).mockRejectedValue(failure);
+    vi.mocked(api.updateShelfItem).mockRejectedValue(failure);
+    vi.mocked(api.deleteShelfItem).mockRejectedValue(failure);
+    vi.mocked(api.uploadCover).mockRejectedValue(failure);
+
+    await expect(action()).rejects.toThrow('Sin conexión');
+
+    expect(useLibraryStore.getState().books).toEqual(books);
+    expect(useLibraryStore.getState().error).toBeNull();
   });
 });
 
