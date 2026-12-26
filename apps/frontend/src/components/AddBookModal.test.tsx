@@ -115,8 +115,11 @@ describe('AddBookModal - alta manual', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('si falla, sigue abierto con el error y los datos escritos', async () => {
-    const onAdd = vi.fn().mockRejectedValue(new Error('No se pudo añadir el libro'));
+  it('si falla, sigue abierto con el error y los datos, y permite reintentar', async () => {
+    const onAdd = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('No se pudo añadir el libro'))
+      .mockResolvedValueOnce(undefined);
     const onClose = vi.fn();
     render(<AddBookModal onClose={onClose} onAdd={onAdd} />);
 
@@ -126,5 +129,10 @@ describe('AddBookModal - alta manual', () => {
     expect(screen.getByRole('alert').textContent).toContain('No se pudo añadir el libro');
     expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('El Aleph');
     expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByText('Reintentar'));
+    await advanceTimers(0);
+    expect(onAdd).toHaveBeenCalledTimes(2);
+    expect(onClose).toHaveBeenCalled();
   });
 });

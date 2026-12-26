@@ -1,6 +1,7 @@
 import type { UserBook, NewBookPayload, GoogleBookResult } from '../types';
 import { useAuthStore } from '../store/useAuthStore';
 import { addCsrfHeader } from './csrf';
+import { request } from './http';
 
 const BASE = '/api/shelf';
 
@@ -41,7 +42,7 @@ async function authedFetch(input: string, init: RequestInit = {}): Promise<Respo
   const headers = new Headers(init.headers);
   addCsrfHeader(headers, init.method);
 
-  const res = await fetch(input, { ...init, headers, credentials: 'include' });
+  const res = await request(input, { ...init, headers, credentials: 'include' });
   if (res.status === 401) {
     useAuthStore.setState({ user: null });
   }
@@ -58,7 +59,7 @@ export async function searchBooks(
   query: string,
   signal?: AbortSignal,
 ): Promise<GoogleBookResult[]> {
-  const res = await fetch(`/api/books/search?q=${encodeURIComponent(query)}`, { signal });
+  const res = await request(`/api/books/search?q=${encodeURIComponent(query)}`, { signal });
   if (!res.ok) {
     throw await apiError(res, `No se pudo buscar en Google Books (HTTP ${res.status})`);
   }

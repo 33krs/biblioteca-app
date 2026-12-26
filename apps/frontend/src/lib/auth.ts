@@ -1,3 +1,5 @@
+import { request } from './http';
+
 export interface AuthUser {
   id: string;
   email: string;
@@ -21,7 +23,7 @@ export async function register(
   password: string,
   name?: string,
 ): Promise<AuthResponse> {
-  const res = await fetch(`${BASE}/register`, {
+  const res = await request(`${BASE}/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password, name }),
@@ -31,7 +33,7 @@ export async function register(
 }
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
-  const res = await fetch(`${BASE}/login`, {
+  const res = await request(`${BASE}/login`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email, password }),
@@ -41,7 +43,7 @@ export async function login(email: string, password: string): Promise<AuthRespon
 }
 
 export async function fetchMe(): Promise<AuthUser> {
-  const res = await fetch(`${BASE}/me`, { credentials: 'include' });
+  const res = await request(`${BASE}/me`, { credentials: 'include' });
   if (!res.ok) throw new Error('Sesión inválida');
   const body = await res.json();
   return body.user;
@@ -51,12 +53,12 @@ export async function logout(csrfToken: string | null): Promise<void> {
   const headers = new Headers();
   if (csrfToken) headers.set('X-CSRF-Token', csrfToken);
 
-  const res = await fetch(`${BASE}/logout`, { method: 'POST', headers, credentials: 'include' });
+  const res = await request(`${BASE}/logout`, { method: 'POST', headers, credentials: 'include' });
   if (!res.ok && res.status !== 401) throw new Error('No se pudo cerrar la sesión');
 }
 
 export async function forgotPassword(email: string): Promise<void> {
-  const res = await fetch(`${BASE}/forgot-password`, {
+  const res = await request(`${BASE}/forgot-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ email }),
@@ -67,7 +69,7 @@ export async function forgotPassword(email: string): Promise<void> {
 }
 
 export async function resetPassword(token: string, password: string): Promise<void> {
-  const res = await fetch(`${BASE}/reset-password`, {
+  const res = await request(`${BASE}/reset-password`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ token, password }),

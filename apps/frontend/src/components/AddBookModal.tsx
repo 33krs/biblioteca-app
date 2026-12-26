@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { Loader2, Search, X } from 'lucide-react';
 import { ApiError, searchBooks } from '../lib/api';
 import type { GoogleBookResult, NewBookPayload } from '../types';
@@ -71,8 +71,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
     setQuery('');
   }
 
-  async function submit(e: FormEvent) {
-    e.preventDefault();
+  async function save() {
     if (!title.trim() || saving) return;
     setSaving(true);
     setSaveError(null);
@@ -105,7 +104,13 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
       }}
       className="h-dvh w-full sm:m-auto sm:h-fit sm:max-h-[90dvh] sm:w-[min(48rem,92vw)] sm:rounded-lg"
     >
-      <form onSubmit={submit} className="p-5 sm:p-8">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          void save();
+        }}
+        className="p-5 sm:p-8"
+      >
         <div className="mb-6 flex items-center justify-between gap-4">
           <h2 id={`${id}-title`} className="text-2xl font-extrabold sm:text-3xl">
             Añadir libro
@@ -247,6 +252,7 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
             className="mt-6"
             message={saveError.message}
             requestId={saveError.requestId}
+            onRetry={() => void save()}
           />
         )}
 

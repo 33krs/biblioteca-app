@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { deleteShelfItem, fetchShelf } from './api';
+import { deleteShelfItem, fetchShelf, searchBooks } from './api';
+import { login } from './auth';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -61,5 +62,25 @@ describe('mutaciones autenticadas', () => {
     expect(url).toBe('/api/shelf/ub1');
     expect(init.credentials).toBe('include');
     expect(init.headers.get('X-CSRF-Token')).toBe('token-value');
+  });
+});
+
+describe('sin conexión con el servidor', () => {
+  it.each([
+    ['la estantería', () => fetchShelf()],
+    ['el inicio de sesión', () => login('a@test.com', 'password123')],
+  ])('%s explica el problema en español', async (_name, request) => {
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')));
+
+    await expect(request()).rejects.toThrow(
+      'No hay conexión con el servidor. Revisa tu internet e inténtalo de nuevo.',
+    );
+  });
+
+  it('una búsqueda cancelada conserva su AbortError', async () => {
+    const abort = new DOMException('Aborted', 'AbortError');
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(abort));
+
+    await expect(searchBooks('Dune')).rejects.toBe(abort);
   });
 });
