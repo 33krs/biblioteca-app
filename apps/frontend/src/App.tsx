@@ -61,11 +61,12 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
     setFilter,
     setQuery,
     load,
+    reset,
     addBook,
     updateBook,
     deleteBook,
     uploadCover,
-    loading,
+    loaded,
     error,
     retry,
   } = useLibraryStore();
@@ -76,7 +77,8 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
 
   useEffect(() => {
     void load();
-  }, [load]);
+    return reset;
+  }, [load, reset]);
 
   useEffect(() => {
     if (!notice) return;
@@ -121,6 +123,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
   return (
     <div className="mx-auto min-h-dvh max-w-6xl px-5 py-8 sm:px-8 sm:py-12">
       <Header
+        loaded={loaded}
         total={counts.ALL}
         readCount={counts.READ}
         query={query}
@@ -138,7 +141,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
           <FilterTabs value={filter} onChange={setFilter} counts={counts} />
         )}
 
-        {loading && <ShelfSkeleton />}
+        {!loaded && !error && <ShelfSkeleton />}
 
         {error && (
           <ErrorNotice
@@ -148,7 +151,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
           />
         )}
 
-        {!loading && !error && (
+        {loaded && !error && (
           <ShelfView
             books={filtered}
             total={books.length}

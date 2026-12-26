@@ -140,7 +140,7 @@
     @apply bg-ink;
   }
 
-  li:last-child > .board::after {
+  .shelf > :last-child > .board::after {
     content: '';
     position: absolute;
     inset: 0 auto 0 100%;

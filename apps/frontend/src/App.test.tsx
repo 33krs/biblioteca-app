@@ -1,0 +1,75 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import App from './App';
+import * as api from './lib/api';
+import * as authApi from './lib/auth';
+import { useAuthStore } from './store/useAuthStore';
+import { useLibraryStore } from './store/useLibraryStore';
+import type { UserBook } from './types';
+
+vi.mock('./lib/api');
+vi.mock('./lib/auth');
+
+const EMPTY = 'Todavía no hay libros en tu estantería.';
+const dune: UserBook = {
+  id: 'ub1',
+  bookId: 'b1',
+  book: { id: 'b1', title: 'Dune', author: 'Frank Herbert' },
+  status: 'READING',
+  rating: 0,
+  review: '',
+  notes: '',
+  customCoverUrl: null,
+};
+
+const settle = () => act(async () => {});
+
+beforeEach(() => {
+  vi.resetAllMocks();
+  useAuthStore.setState(useAuthStore.getInitialState(), true);
+  useLibraryStore.setState(useLibraryStore.getInitialState(), true);
+  vi.mocked(authApi.fetchMe).mockResolvedValue({ id: 'u1', email: 'ana@test.com', name: 'Ana' });
+});
+
+afterEach(cleanup);
+
+describe('App - carga de la estantería', () => {
+  it('no afirma que la estantería está vacía mientras carga', async () => {
+    vi.mocked(api.fetchShelf).mockReturnValue(new Promise(() => {}));
+    render(<App />);
+    await settle();
+
+    expect(screen.getByText('Mi biblioteca')).toBeTruthy();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('tampoco lo afirma si la carga falla', async () => {
+    vi.mocked(api.fetchShelf).mockRejectedValue(new Error('Sin conexión'));
+    render(<App />);
+    await settle();
+
+    expect(screen.getByRole('alert').textContent).toContain('Sin conexión');
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('lo dice cuando la estantería cargó vacía', async () => {
+    vi.mocked(api.fetchShelf).mockResolvedValue([]);
+    render(<App />);
+    await settle();
+
+    expect(screen.getByText(EMPTY)).toBeTruthy();
+  });
+
+  it('al cerrar sesión borra los libros de la memoria', async () => {
+    vi.mocked(api.fetchShelf).mockResolvedValue([dune]);
+    render(<App />);
+    await settle();
+    expect(useLibraryStore.getState().books).toHaveLength(1);
+
+    fireEvent.click(screen.getByLabelText('Cerrar sesión'));
+    await settle();
+
+    expect(useAuthStore.getState().user).toBeNull();
+    expect(useLibraryStore.getState().books).toEqual([]);
+  });
+});

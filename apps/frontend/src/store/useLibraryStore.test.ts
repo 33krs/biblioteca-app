@@ -39,6 +39,19 @@ beforeEach(() => {
 });
 
 describe('load', () => {
+  it('descarta una respuesta que llega después de cerrar sesión', async () => {
+    let respond!: (books: UserBook[]) => void;
+    vi.mocked(api.fetchShelf).mockReturnValue(new Promise((resolve) => (respond = resolve)));
+    const pending = useLibraryStore.getState().load();
+
+    useLibraryStore.getState().reset();
+    respond([makeUserBook()]);
+    await pending;
+
+    expect(useLibraryStore.getState().books).toEqual([]);
+    expect(useLibraryStore.getState().loaded).toBe(false);
+  });
+
   it('clears stale recovery controls while a fresh load is pending', async () => {
     seedRecoveryState();
     let resolveFetch!: (books: UserBook[]) => void;

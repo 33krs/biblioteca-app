@@ -12,6 +12,7 @@ interface RecoverableError {
 interface LibraryState {
   books: UserBook[];
   loading: boolean;
+  loaded: boolean;
   error: RecoverableError | null;
   retry: (() => Promise<void>) | null;
   filter: ReadingStatus | 'ALL';
@@ -19,6 +20,7 @@ interface LibraryState {
   setFilter: (f: ReadingStatus | 'ALL') => void;
   setQuery: (q: string) => void;
   load: () => Promise<void>;
+  reset: () => void;
   addBook: (payload: NewBookPayload) => Promise<void>;
   updateBook: (id: string, patch: Partial<UserBook>) => Promise<void>;
   deleteBook: (id: string) => Promise<void>;
@@ -37,24 +39,41 @@ function toRecoverableError(error: unknown): RecoverableError {
   };
 }
 
-export const useLibraryStore = create<LibraryState>((set, get) => ({
+const EMPTY_LIBRARY = {
   books: [],
   loading: false,
+  loaded: false,
   error: null,
   retry: null,
-  filter: 'ALL',
+  filter: 'ALL' as const,
   query: '',
+};
+
+// Identifica la carga vigente; las anteriores se descartan al responder.
+let currentLoad = 0;
+
+export const useLibraryStore = create<LibraryState>((set, get) => ({
+  ...EMPTY_LIBRARY,
   setFilter: (filter) => set({ filter }),
   setQuery: (query) => set({ query }),
 
   load: async () => {
+    const id = ++currentLoad;
     set({ loading: true, error: null, retry: null });
     try {
       const books = await api.fetchShelf();
-      set({ books, loading: false, error: null, retry: null });
+      if (id !== currentLoad) return;
+      set({ books, loading: false, loaded: true, error: null, retry: null });
     } catch (error) {
+      if (id !== currentLoad) return;
       set({ error: toRecoverableError(error), loading: false, retry: () => get().load() });
     }
+  },
+
+  // Los libros son de una sola cuenta: no deben sobrevivir al cierre de sesión.
+  reset: () => {
+    currentLoad += 1;
+    set(EMPTY_LIBRARY);
   },
 
   // Los fallos de estas acciones se propagan a quien las llama, que los muestra
