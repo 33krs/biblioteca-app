@@ -22,11 +22,11 @@ Delivery strategy: `ask-on-risk`. Tests: `npm run test:frontend`, `npm run test:
 
 - [x] **T1** (S6) Base: worktree, Impeccable, `PRODUCT.md`. Inline.
 - [x] **T2** (S11) Restore authenticated writes: cookie client and readable CSRF cookie. Inline. Risk: item 2. Commit: 4690fc7.
-- [x] **T3** (S5) Defect fixes, test first. Inline. Risk: item 1 (deleting stored cover files). Commit: b29ee68 (API, store); UI part with T6.
-- [x] **T4** (S1-S3, S6, S7) Tokens, Archivo, primitives, dialog, `DESIGN.md`. Inline. Commit: with T5 and T6.
+- [x] **T3** (S5) Defect fixes, test first. Inline. Risk: item 1 (deleting stored cover files). Commit: b29ee68 (API, store), 3185a27 (add dialog), 868a283 (UI).
+- [x] **T4** (S1-S3, S6, S7) Tokens, Archivo, primitives, dialog, `DESIGN.md`. Inline. Commit: 868a283, with T5 and T6.
 - [x] **T5** (S1, S2, S4) Generated covers and shelf. Inline. Commit: see T4.
 - [x] **T6** (S8) Detail, add, login and reset screens. Inline. Commit: see T4.
-- [ ] **T7** (S9, S12) States, browser checks, Impeccable passes, verifier and native review.
+- [x] **T7** (S9, S12) States, browser checks, Impeccable passes, verifier and native review. Commit: 1f13a93 and the ones before it.
 
 ## Log
 
@@ -39,3 +39,11 @@ Delivery strategy: `ask-on-risk`. Tests: `npm run test:frontend`, `npm run test:
 - **L7** T4, T5 and T6 share one commit. Replacing the tokens breaks every old component at once, so smaller commits would not build.
 - **L8** Browser flow on the real API at 375, 768 and 1280px: no horizontal overflow, no control under 44px, no unexpected console errors. 18 difficult titles measured in Chromium stay inside their covers and spines.
 - **L9** Impeccable detector on rendered shelf and detail: only `cramped-padding` on covers, a false positive; the text is absolutely positioned with a 9% inset.
+- **L10** Native review 1, `be0d6d5..b29ee68`: one blocker, no retry after a failed add. Fixed in `3185a27`, reviewed again and approved. The later commits were rebased onto that fix, so their hashes changed.
+- **L11** Native review 2, `3185a27..d0a0630`: one blocker, a book added before the shelf finished loading could disappear. Fixed in the next commit, validated and approved.
+- **L12** Two non-blocking findings fixed: retrying a failed save sent the old text, and retry was offered for a cover that is too large. That commit was assessed as medium risk, so no review was due.
+- **L13** Found while checking the states: the header said the shelf was empty while loading or after a failure, and books stayed in memory after logout, visible to the next account. Both fixed with tests.
+- **L14** Known and left as is: deleting a book leaves its uploaded cover file on disk. This was already the case before the redesign.
+- **L15** Final independent verification: no blockers. Its focus and rejected-cover notes are fixed in `1f13a93`, checked in Chromium.
+- **L16** Impeccable critique, audit and polish were applied by reading their guides, in one context without the two separate reviewers the critique asks for. The launcher script was not run: the permission check paused it. The detector ran through `npx impeccable detect`: no findings in the source or on the sign-in page.
+- **L17** Accepted: titles over 110 characters on a cover or 58 on a spine, and long author names, end in an ellipsis. Reloading while the server is down still shows the sign-in screen, as before the redesign.
