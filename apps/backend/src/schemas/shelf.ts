@@ -20,6 +20,8 @@ export const updateShelfItemSchema = z
     rating: z.number().int().min(1).max(5).nullable().optional(),
     review: optionalText,
     notes: optionalText,
+    // Covers are only set by uploading a file; clients may just clear them.
+    customCoverUrl: z.null().optional(),
   })
   .refine((value) => Object.keys(value).length > 0, {
     error: 'Debes enviar al menos un campo para actualizar',

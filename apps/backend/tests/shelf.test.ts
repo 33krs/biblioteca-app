@@ -391,4 +391,53 @@ describe('POST /api/shelf/:id/cover', () => {
         .sort(),
     );
   });
+
+  it('quita la portada personalizada, borra su archivo y conserva el resto de los datos', async () => {
+    const item = await createShelfItem();
+    await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+    await auth(request(app).patch(`/api/shelf/${item.id}`), true).send({ review: 'Muy bueno' });
+
+    const res = await auth(request(app).patch(`/api/shelf/${item.id}`), true).send({
+      customCoverUrl: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.customCoverUrl).toBeNull();
+    expect(res.body.review).toBe('Muy bueno');
+    expect(await uploadedFiles()).toEqual([]);
+    const shelf = await auth(request(app).get('/api/shelf'));
+    expect(shelf.body[0].customCoverUrl).toBeNull();
+  });
+
+  it('actualizar otros campos no toca la portada personalizada', async () => {
+    const item = await createShelfItem();
+    const upload = await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+
+    const res = await auth(request(app).patch(`/api/shelf/${item.id}`), true).send({
+      status: 'READ',
+    });
+
+    expect(res.body.customCoverUrl).toBe(upload.body.customCoverUrl);
+    expect(await uploadedFiles()).toHaveLength(1);
+  });
+
+  it('confirma que quitó la portada aunque falle el borrado del archivo', async () => {
+    const item = await createShelfItem();
+    await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(unlink).mockRejectedValueOnce(
+      Object.assign(new Error('sensitive filesystem path'), { code: 'EACCES' }),
+    );
+
+    const res = await auth(request(app).patch(`/api/shelf/${item.id}`), true).send({
+      customCoverUrl: null,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.body.customCoverUrl).toBeNull();
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining('"event":"cover_cleanup_failed"'),
+    );
+    errorLog.mockRestore();
+  });
 });

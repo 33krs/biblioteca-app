@@ -99,6 +99,40 @@ describe('addBook', () => {
   });
 });
 
+describe('addBook con un libro que ya está en la estantería', () => {
+  it('no lo duplica: la API devuelve la entrada existente', async () => {
+    const existing = makeUserBook({ status: 'READ' });
+    useLibraryStore.setState({ books: [existing] });
+    vi.mocked(api.addBook).mockResolvedValue(existing);
+
+    await useLibraryStore.getState().addBook({ title: 'Dune', author: 'Frank Herbert' });
+
+    expect(useLibraryStore.getState().books).toEqual([existing]);
+  });
+});
+
+describe('fallos al modificar la estantería', () => {
+  it.each([
+    ['addBook', () => useLibraryStore.getState().addBook({ title: 'A', author: 'B' })],
+    ['updateBook', () => useLibraryStore.getState().updateBook('ub1', { status: 'READ' })],
+    ['deleteBook', () => useLibraryStore.getState().deleteBook('ub1')],
+    ['uploadCover', () => useLibraryStore.getState().uploadCover('ub1', new File([], 'c.png'))],
+  ])('%s avisa a quien lo llamó y deja visibles los libros', async (_name, action) => {
+    const books = [makeUserBook()];
+    useLibraryStore.setState({ books });
+    const failure = new Error('Sin conexión');
+    vi.mocked(api.addBook).mockRejectedValue(failure);
+    vi.mocked(api.updateShelfItem).mockRejectedValue(failure);
+    vi.mocked(api.deleteShelfItem).mockRejectedValue(failure);
+    vi.mocked(api.uploadCover).mockRejectedValue(failure);
+
+    await expect(action()).rejects.toThrow('Sin conexión');
+
+    expect(useLibraryStore.getState().books).toEqual(books);
+    expect(useLibraryStore.getState().error).toBeNull();
+  });
+});
+
 describe('updateBook', () => {
   it('reemplaza solo el libro actualizado', async () => {
     seedRecoveryState();

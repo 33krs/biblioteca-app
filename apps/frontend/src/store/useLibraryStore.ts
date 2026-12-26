@@ -57,43 +57,26 @@ export const useLibraryStore = create<LibraryState>((set, get) => ({
     }
   },
 
+  // Los fallos de estas acciones se propagan a quien las llama, que los muestra
+  // junto al control usado. `error` queda reservado para la carga inicial.
   addBook: async (payload) => {
-    try {
-      const userBook = await api.addBook(payload);
-      set({ books: [...get().books, userBook], error: null, retry: null });
-    } catch (error) {
-      set({ error: toRecoverableError(error), retry: () => get().addBook(payload) });
-      throw error;
-    }
+    const userBook = await api.addBook(payload);
+    const others = get().books.filter((b) => b.id !== userBook.id);
+    set({ books: [...others, userBook], error: null, retry: null });
   },
 
   updateBook: async (id, patch) => {
-    try {
-      const updated = await api.updateShelfItem(id, patch);
-      set({ books: get().books.map((b) => (b.id === id ? updated : b)), error: null, retry: null });
-    } catch (error) {
-      set({ error: toRecoverableError(error), retry: () => get().updateBook(id, patch) });
-      throw error;
-    }
+    const updated = await api.updateShelfItem(id, patch);
+    set({ books: get().books.map((b) => (b.id === id ? updated : b)), error: null, retry: null });
   },
 
   deleteBook: async (id) => {
-    try {
-      await api.deleteShelfItem(id);
-      set({ books: get().books.filter((b) => b.id !== id), error: null, retry: null });
-    } catch (error) {
-      set({ error: toRecoverableError(error), retry: () => get().deleteBook(id) });
-      throw error;
-    }
+    await api.deleteShelfItem(id);
+    set({ books: get().books.filter((b) => b.id !== id), error: null, retry: null });
   },
 
   uploadCover: async (id, file) => {
-    try {
-      const updated = await api.uploadCover(id, file);
-      set({ books: get().books.map((b) => (b.id === id ? updated : b)), error: null, retry: null });
-    } catch (error) {
-      set({ error: toRecoverableError(error), retry: () => get().uploadCover(id, file) });
-      throw error;
-    }
+    const updated = await api.uploadCover(id, file);
+    set({ books: get().books.map((b) => (b.id === id ? updated : b)), error: null, retry: null });
   },
 }));
