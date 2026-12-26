@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchShelf } from './api';
+import { deleteShelfItem, fetchShelf } from './api';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -46,5 +46,20 @@ describe('fetchShelf', () => {
       code: null,
       requestId: 'header-req',
     });
+  });
+});
+
+describe('mutaciones autenticadas', () => {
+  it('envían la cookie de sesión y el token CSRF', async () => {
+    document.cookie = 'biblioteca.csrf=token-value; Path=/';
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await deleteShelfItem('ub1');
+
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('/api/shelf/ub1');
+    expect(init.credentials).toBe('include');
+    expect(init.headers.get('X-CSRF-Token')).toBe('token-value');
   });
 });

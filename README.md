@@ -43,7 +43,7 @@ tu propia estantería (cada usuario solo ve y modifica sus propios libros).
 La sesión usa un JWT de siete días en una cookie `HttpOnly`, limitada a `/api`,
 con `SameSite=Lax` y `Secure` en producción. El frontend no guarda credenciales
 en `localStorage`. El backend entrega además una cookie CSRF legible por el
-frontend; las operaciones autenticadas `POST`, `PATCH` y `DELETE` deben enviar
+frontend (`path=/`, porque la interfaz se sirve desde la raíz); las operaciones autenticadas `POST`, `PATCH` y `DELETE` deben enviar
 su valor en el encabezado `X-CSRF-Token`.
 
 Hace falta definir `JWT_SECRET` en `apps/backend/.env` (ver `.env.example`

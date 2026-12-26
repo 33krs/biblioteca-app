@@ -9,7 +9,7 @@ import {
   signToken,
   type AuthedRequest,
 } from '../middleware/auth.js';
-import { createCsrfToken, CSRF_COOKIE_NAME, requireCsrf } from '../middleware/csrf.js';
+import { createCsrfToken, CSRF_COOKIE_NAME, readCookie, requireCsrf } from '../middleware/csrf.js';
 import { sendPasswordResetEmail } from '../lib/mailer.js';
 import { authLimiter, loginLimiter, forgotPasswordLimiter } from '../middleware/rateLimit.js';
 import { asyncHandler } from '../middleware/errorHandler.js';
@@ -37,29 +37,46 @@ function toPublicUser(user: { id: string; email: string; name: string | null }) 
   return { id: user.id, email: user.email, name: user.name };
 }
 
-function cookieOptions(httpOnly: boolean) {
+const API_PATH = '/api';
+
+function cookieScope(path: string) {
   return {
-    httpOnly,
-    maxAge: SESSION_MAX_AGE_MS,
-    path: '/api',
+    path,
     sameSite: 'lax' as const,
     secure: process.env.NODE_ENV === 'production',
   };
+}
+
+// The interface is served from "/", and document.cookie only exposes cookies
+// whose path matches the page. The session cookie stays limited to the API.
+function setCsrfCookie(res: Response, token: string) {
+  res.cookie(CSRF_COOKIE_NAME, token, {
+    ...cookieScope('/'),
+    httpOnly: false,
+    maxAge: SESSION_MAX_AGE_MS,
+  });
+}
+
+// Earlier versions limited the CSRF cookie to the API path. Browsers send that
+// more specific cookie first, so it would shadow the current one.
+function clearLegacyCsrfCookie(res: Response) {
+  res.clearCookie(CSRF_COOKIE_NAME, cookieScope(API_PATH));
 }
 
 function establishSession(res: Response, user: { id: string; sessionVersion: number }) {
-  res.cookie(SESSION_COOKIE_NAME, signToken(user.id, user.sessionVersion), cookieOptions(true));
-  res.cookie(CSRF_COOKIE_NAME, createCsrfToken(), cookieOptions(false));
+  res.cookie(SESSION_COOKIE_NAME, signToken(user.id, user.sessionVersion), {
+    ...cookieScope(API_PATH),
+    httpOnly: true,
+    maxAge: SESSION_MAX_AGE_MS,
+  });
+  setCsrfCookie(res, createCsrfToken());
+  clearLegacyCsrfCookie(res);
 }
 
 function clearSession(res: Response) {
-  const options = {
-    path: '/api',
-    sameSite: 'lax' as const,
-    secure: process.env.NODE_ENV === 'production',
-  };
-  res.clearCookie(SESSION_COOKIE_NAME, { ...options, httpOnly: true });
-  res.clearCookie(CSRF_COOKIE_NAME, { ...options, httpOnly: false });
+  res.clearCookie(SESSION_COOKIE_NAME, { ...cookieScope(API_PATH), httpOnly: true });
+  res.clearCookie(CSRF_COOKIE_NAME, cookieScope('/'));
+  clearLegacyCsrfCookie(res);
 }
 
 // POST /api/auth/register - crea una cuenta y establece una sesión por cookie
@@ -207,6 +224,8 @@ router.get(
   asyncHandler(async (req: AuthedRequest, res) => {
     const user = await prisma.user.findUnique({ where: { id: req.userId } });
     if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+    // Keeps the CSRF token readable for sessions opened before it moved to "/".
+    setCsrfCookie(res, readCookie(req, CSRF_COOKIE_NAME) ?? createCsrfToken());
     res.json({ user: toPublicUser(user) });
   }),
 );

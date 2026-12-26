@@ -290,8 +290,47 @@ describe('POST /api/auth/logout', () => {
     expect(res.headers['set-cookie']).toEqual(
       expect.arrayContaining([
         expect.stringMatching(/^biblioteca\.session=.*Expires=Thu, 01 Jan 1970/),
-        expect.stringMatching(/^biblioteca\.csrf=.*Expires=Thu, 01 Jan 1970/),
+        expect.stringMatching(/^biblioteca\.csrf=;.*Path=\/; Expires=Thu, 01 Jan 1970/),
+        expect.stringMatching(/^biblioteca\.csrf=;.*Path=\/api; Expires=Thu, 01 Jan 1970/),
       ]),
     );
+  });
+});
+
+describe('alcance de la cookie CSRF', () => {
+  async function register() {
+    return request(app)
+      .post('/api/auth/register')
+      .send({ email: 'a@test.com', password: 'password123' });
+  }
+
+  it('es legible desde la raíz del sitio y la sesión sigue limitada a /api', async () => {
+    const cookies = (await register()).headers['set-cookie'] as unknown as string[];
+    const csrf = cookies.find((cookie) => cookie.startsWith('biblioteca.csrf='));
+    const session = cookies.find((cookie) => cookie.startsWith('biblioteca.session='));
+
+    expect(csrf).toMatch(/Path=\/;/);
+    expect(csrf).not.toMatch(/HttpOnly/);
+    expect(session).toMatch(/Path=\/api;.*HttpOnly/);
+  });
+
+  it('elimina la cookie anterior limitada a /api para que no tape a la nueva', async () => {
+    expect((await register()).headers['set-cookie']).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^biblioteca\.csrf=;.*Path=\/api; Expires=Thu, 01 Jan 1970/),
+      ]),
+    );
+  });
+
+  it('GET /me publica en la raíz el token CSRF que ya tenía la sesión', async () => {
+    const session = sessionFrom(await register());
+
+    const res = await authenticated(request(app).get('/api/auth/me'), session);
+
+    expect(res.status).toBe(200);
+    const cookies = res.headers['set-cookie'] as unknown as string[];
+    expect(cookies).toHaveLength(1);
+    expect(cookies[0]).toMatch(/^biblioteca\.csrf=.*Path=\/;/);
+    expect(decodeURIComponent(cookies[0].split(';', 1)[0].split('=')[1])).toBe(session.csrfToken);
   });
 });
