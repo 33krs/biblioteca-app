@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLibraryStore } from './store/useLibraryStore';
 import { useAuthStore } from './store/useAuthStore';
 import ErrorNotice from './components/ErrorNotice';
@@ -73,6 +73,7 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const lastOpened = useRef<string | null>(null);
   const [logoutError, setLogoutError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -101,6 +102,22 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
     READ: countOf('READ'),
   };
   const selected = books.find((b) => b.id === selectedId) || null;
+
+  // The dialog returns focus to the book that opened it. If that button is gone,
+  // follow the book to its new place, or go to the page title if it was deleted.
+  useEffect(() => {
+    if (selected) {
+      lastOpened.current = selected.id;
+      return;
+    }
+    const id = lastOpened.current;
+    lastOpened.current = null;
+    if (!id || (document.activeElement && document.activeElement !== document.body)) return;
+    const target =
+      document.querySelector<HTMLElement>(`[data-book="${CSS.escape(id)}"]`) ??
+      document.querySelector<HTMLElement>('h1');
+    target?.focus();
+  }, [selected]);
 
   // The chosen book travels from the shelf into the panel.
   function openBook(id: string, element: HTMLElement) {

@@ -89,3 +89,37 @@ describe('App - carga de la estantería', () => {
     expect(useLibraryStore.getState().books).toEqual([]);
   });
 });
+
+describe('App - foco al cerrar el detalle', () => {
+  async function openDune() {
+    vi.mocked(api.fetchShelf).mockResolvedValue([dune]);
+    render(<App />);
+    await settle();
+    const button = screen.getByRole('button', { name: /^Dune/ });
+    button.focus();
+    fireEvent.click(button);
+    await settle();
+  }
+
+  it('sigue al libro cuando cambia de sección', async () => {
+    vi.mocked(api.updateShelfItem).mockResolvedValue({ ...dune, status: 'TO_READ' });
+    await openDune();
+
+    fireEvent.click(screen.getByText('Guardar'));
+    await settle();
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Dune/ }));
+  });
+
+  it('va al título de la página cuando el libro se elimina', async () => {
+    vi.mocked(api.deleteShelfItem).mockResolvedValue(undefined);
+    await openDune();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Eliminar' }));
+    fireEvent.click(screen.getByText('Eliminar libro'));
+    await settle();
+
+    expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 }));
+  });
+});

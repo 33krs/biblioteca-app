@@ -49,6 +49,7 @@ function CoverRow({
             <button
               type="button"
               className="book"
+              data-book={userBook.id}
               aria-label={bookLabel(userBook)}
               onClick={(event) => onSelect(userBook.id, event.currentTarget)}
             >
@@ -92,6 +93,7 @@ function SpineRow({ books, onSelect }: RowProps) {
                 className="book spine"
                 style={style}
                 title={`${title}, de ${author}`}
+                data-book={userBook.id}
                 aria-label={bookLabel(userBook)}
                 onClick={(event) => onSelect(userBook.id, event.currentTarget)}
               >

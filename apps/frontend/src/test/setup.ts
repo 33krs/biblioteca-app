@@ -26,3 +26,6 @@ HTMLDialogElement.prototype.showModal = function showModal() {
 HTMLDialogElement.prototype.close = function close() {
   this.open = false;
 };
+
+// jsdom does not implement CSS.escape.
+globalThis.CSS ??= { escape: (value: string) => value } as typeof CSS;

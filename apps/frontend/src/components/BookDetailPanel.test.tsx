@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import BookDetailPanel from './BookDetailPanel';
+import { ApiError } from '../lib/api';
 import type { UserBook } from '../types';
 
 const book: UserBook = {
@@ -158,5 +159,36 @@ describe('reintentar', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('5 MiB');
     expect(screen.queryByText('Reintentar')).toBeNull();
     expect(actions.onUploadCover).not.toHaveBeenCalled();
+  });
+});
+
+describe('portada rechazada por el servidor', () => {
+  it.each([
+    [400, false],
+    [500, true],
+  ])('con un error %i, ofrece reintentar: %s', async (status, offered) => {
+    actions.onUploadCover.mockRejectedValue(new ApiError('No se pudo', null, null, status));
+    renderPanel();
+    const file = new File(['x'], 'portada.png', { type: 'image/png' });
+
+    fireEvent.change(screen.getByLabelText('Archivo de portada'), { target: { files: [file] } });
+
+    await screen.findByRole('alert');
+    expect(screen.queryByText('Reintentar') !== null).toBe(offered);
+  });
+});
+
+describe('foco', () => {
+  it.each([
+    ['Eliminar', 'Conservar'],
+    ['Cerrar', 'Seguir editando'],
+  ])('vuelve a Guardar después de %s y %s', (open, cancel) => {
+    renderPanel();
+    fireEvent.change(screen.getByLabelText('Reseña'), { target: { value: 'Una maravilla' } });
+    fireEvent.click(screen.getByRole('button', { name: open }));
+
+    fireEvent.click(screen.getByText(cancel));
+
+    expect(document.activeElement).toBe(screen.getByText('Guardar'));
   });
 });

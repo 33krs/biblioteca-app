@@ -34,6 +34,8 @@ export default function Cover({ title, author, imageUrl, style }: Props) {
         <img
           src={imageUrl}
           alt=""
+          loading="lazy"
+          decoding="async"
           className="h-full w-full object-cover"
           onError={() => setFailedUrl(imageUrl)}
         />

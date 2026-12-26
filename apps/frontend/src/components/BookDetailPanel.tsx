@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useId, useRef, useState, type ChangeEvent } from 'react';
 import { ImageOff, Star, Upload, X } from 'lucide-react';
 import type { ReadingStatus, UserBook } from '../types';
 import { coverUrlOf, STATUSES, STATUS_LABEL } from '../lib/covers';
@@ -24,6 +24,11 @@ interface ActionError {
 
 const MAX_COVER_BYTES = 5 * 1024 * 1024;
 
+// The server refused this file, so sending it again cannot work.
+function isRejected(error: unknown): boolean {
+  return error instanceof ApiError && error.status !== null && error.status < 500;
+}
+
 export default function BookDetailPanel({
   userBook,
   onClose,
@@ -40,6 +45,8 @@ export default function BookDetailPanel({
   const [busy, setBusy] = useState(false);
   const [confirming, setConfirming] = useState<'delete' | 'discard' | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  const refocusSave = useRef(false);
   const id = useId();
 
   const dirty =
@@ -48,7 +55,10 @@ export default function BookDetailPanel({
     review !== (userBook.review ?? '') ||
     notes !== (userBook.notes ?? '');
 
-  async function runAction(action: () => Promise<void>, retry: ActionError['retry'] = action) {
+  async function runAction(
+    action: () => Promise<void>,
+    retry: ActionError['retry'] | 'upload' = action,
+  ) {
     setBusy(true);
     setActionError(null);
     try {
@@ -57,12 +67,24 @@ export default function BookDetailPanel({
       setActionError({
         message: error instanceof Error ? error.message : 'No se pudo completar la acción',
         requestId: error instanceof ApiError ? error.requestId : null,
-        retry,
+        retry: retry === 'upload' ? (isRejected(error) ? null : action) : retry,
       });
     } finally {
       setBusy(false);
     }
   }
+
+  // The confirmation buttons disappear when cancelled; keep focus in the footer.
+  function cancelConfirmation() {
+    setConfirming(null);
+    refocusSave.current = true;
+  }
+
+  useEffect(() => {
+    if (!refocusSave.current) return;
+    refocusSave.current = false;
+    saveRef.current?.focus();
+  });
 
   function requestClose() {
     if (busy) return;
@@ -82,7 +104,7 @@ export default function BookDetailPanel({
       });
       return;
     }
-    void runAction(() => onUploadCover(file));
+    void runAction(() => onUploadCover(file), 'upload');
   }
 
   function save() {
@@ -291,7 +313,7 @@ export default function BookDetailPanel({
                 <button
                   type="button"
                   autoFocus
-                  onClick={() => setConfirming(null)}
+                  onClick={cancelConfirmation}
                   className="btn btn-secondary"
                 >
                   Conservar
@@ -310,7 +332,7 @@ export default function BookDetailPanel({
                 <button type="button" onClick={onClose} className="btn btn-secondary">
                   Descartar cambios
                 </button>
-                <button type="button" onClick={() => setConfirming(null)} className="btn-text">
+                <button type="button" onClick={cancelConfirmation} className="btn-text">
                   Seguir editando
                 </button>
               </div>
@@ -319,7 +341,12 @@ export default function BookDetailPanel({
 
           {confirming === null && (
             <div className="flex items-center justify-between gap-3">
-              <button type="submit" disabled={busy} className="btn btn-primary min-w-36">
+              <button
+                ref={saveRef}
+                type="submit"
+                disabled={busy}
+                className="btn btn-primary min-w-36"
+              >
                 {busy ? 'Un momento...' : 'Guardar'}
               </button>
               <button

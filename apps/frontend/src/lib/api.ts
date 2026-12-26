@@ -10,6 +10,7 @@ export class ApiError extends Error {
     message: string,
     public readonly code: string | null,
     public readonly requestId: string | null,
+    public readonly status: number | null = null,
   ) {
     super(message);
     this.name = 'ApiError';
@@ -32,6 +33,7 @@ async function apiError(response: Response, fallback: string): Promise<ApiError>
     nonEmptyString(payload.error) ?? fallback,
     nonEmptyString(payload.code),
     nonEmptyString(payload.requestId) ?? nonEmptyString(response.headers.get('X-Request-ID')),
+    response.status,
   );
 }
 

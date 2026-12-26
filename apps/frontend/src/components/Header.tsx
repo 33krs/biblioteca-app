@@ -29,7 +29,9 @@ export default function Header({
   return (
     <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
       <div>
-        <h1 className="heading text-4xl sm:text-5xl">Mi biblioteca</h1>
+        <h1 tabIndex={-1} className="focus:outline-none heading text-4xl sm:text-5xl">
+          Mi biblioteca
+        </h1>
         <p className="mt-2 min-h-6 text-soft">{loaded && summary(total, readCount)}</p>
       </div>
       <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
