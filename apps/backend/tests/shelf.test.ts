@@ -440,4 +440,20 @@ describe('POST /api/shelf/:id/cover', () => {
     );
     errorLog.mockRestore();
   });
+
+  it('quitar una portada no afecta a los otros libros y se puede repetir', async () => {
+    const item = await createShelfItem('Dune');
+    const other = await createShelfItem('Foundation');
+    await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+    const otherCover = await uploadCover(other.id, JPEG_SIGNATURE, 'cover.jpg');
+    const clear = () =>
+      auth(request(app).patch(`/api/shelf/${item.id}`), true).send({ customCoverUrl: null });
+
+    expect((await clear()).status).toBe(200);
+    expect((await clear()).status).toBe(200);
+
+    expect(await uploadedFiles()).toEqual([
+      otherCover.body.customCoverUrl.replace('/uploads/', ''),
+    ]);
+  });
 });
