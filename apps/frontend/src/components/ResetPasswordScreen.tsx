@@ -1,5 +1,8 @@
 import { useState } from 'react';
 import * as authApi from '../lib/auth';
+import AuthLayout from './AuthLayout';
+import ErrorNotice from './ErrorNotice';
+import PasswordField from './PasswordField';
 
 export default function ResetPasswordScreen({
   token,
@@ -28,50 +31,34 @@ export default function ResetPasswordScreen({
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-ink px-4">
-      <div className="w-full max-w-sm rounded-lg p-6 bg-panel">
-        <h1 className="font-display text-2xl font-semibold text-paper mb-1">Mi biblioteca</h1>
-
-        {success ? (
-          <>
-            <p className="font-sans text-sm text-muted mb-6">
-              Tu contraseña se actualizó correctamente.
-            </p>
-            <button
-              type="button"
-              onClick={onDone}
-              className="font-sans w-full py-2 rounded text-sm font-medium bg-brass text-ink"
-            >
-              Ir a iniciar sesión
-            </button>
-          </>
-        ) : (
-          <form onSubmit={submit}>
-            <p className="font-sans text-sm text-muted mb-6">Elige una contraseña nueva.</p>
-
-            <label className="font-sans text-xs block mb-1 text-muted">Contraseña nueva</label>
-            <input
-              aria-label="Contraseña nueva"
-              type="password"
-              required
-              minLength={8}
+    <AuthLayout>
+      <h1 className="heading text-4xl">Mi biblioteca</h1>
+      {success ? (
+        <>
+          <p role="status" className="mb-8 mt-3 text-lg">
+            Tu contraseña se actualizó correctamente.
+          </p>
+          <button type="button" onClick={onDone} className="btn btn-primary w-full">
+            Ir a iniciar sesión
+          </button>
+        </>
+      ) : (
+        <>
+          <p className="mb-8 mt-3 text-lg text-soft">Elige una contraseña nueva.</p>
+          <form onSubmit={submit} className="space-y-5">
+            <PasswordField
+              label="Contraseña nueva"
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              className="font-sans w-full px-3 py-2 rounded border text-sm mb-4 bg-ink text-paper border-border focus:outline-none"
+              onChange={setPassword}
+              autoComplete="new-password"
             />
-
-            {error && <p className="font-sans text-xs text-red-300 mb-4">{error}</p>}
-
-            <button
-              type="submit"
-              disabled={submitting}
-              className="font-sans w-full py-2 rounded text-sm font-medium bg-brass text-ink disabled:opacity-60"
-            >
+            {error && <ErrorNotice message={error} />}
+            <button type="submit" disabled={submitting} className="btn btn-primary w-full">
               {submitting ? 'Un momento...' : 'Guardar contraseña'}
             </button>
           </form>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </AuthLayout>
   );
 }

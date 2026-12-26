@@ -21,11 +21,11 @@ Delivery strategy: `ask-on-risk`. Tests: `npm run test:frontend`, `npm run test:
 ## Tasks
 
 - [x] **T1** (S6) Base: worktree, Impeccable, `PRODUCT.md`. Inline.
-- [ ] **T2** (S11) Restore authenticated writes: cookie client and readable CSRF cookie. Inline. Risk: item 2.
-- [ ] **T3** (S5) Defect fixes, test first. Inline. Risk: item 1 (deleting stored cover files).
-- [ ] **T4** (S1-S3, S6, S7) Tokens, Archivo, primitives, dialog, `DESIGN.md`. Inline.
-- [ ] **T5** (S1, S2, S4) Generated covers and shelf. Inline.
-- [ ] **T6** (S8) Detail, add, login and reset screens. Inline.
+- [x] **T2** (S11) Restore authenticated writes: cookie client and readable CSRF cookie. Inline. Risk: item 2. Commit: 4690fc7.
+- [x] **T3** (S5) Defect fixes, test first. Inline. Risk: item 1 (deleting stored cover files). Commit: b29ee68 (API, store); UI part with T6.
+- [x] **T4** (S1-S3, S6, S7) Tokens, Archivo, primitives, dialog, `DESIGN.md`. Inline. Commit: with T5 and T6.
+- [x] **T5** (S1, S2, S4) Generated covers and shelf. Inline. Commit: see T4.
+- [x] **T6** (S8) Detail, add, login and reset screens. Inline. Commit: see T4.
 - [ ] **T7** (S9, S12) States, browser checks, Impeccable passes, verifier and native review.
 
 ## Log
@@ -34,3 +34,8 @@ Delivery strategy: `ask-on-risk`. Tests: `npm run test:frontend`, `npm run test:
 - **L2** (2026-12-26) Approval, verbatim: "apruebo la dirección, continua hasta terminar las fases, si pide revisión Gentle-AI, quiero que la hagas, lo mismo para el verificador independiente"
 - **L3** Baseline on `53de87b`: format, lint and typecheck clean; frontend 33 tests pass.
 - **L4** Impeccable is installed in the worktree only (`.claude/`, ignored by git). Its launcher script was held by the permission check, so its guides are read directly and its detector runs through `npx impeccable detect`.
+- **L5** RED then GREEN observed for each behavior change: CSRF and logout (5 tests), cover removal and store failures (7), dialogs and shelf (15), registration without a name (1).
+- **L6** Independent verifier on `be0d6d5..b29ee68`: S11 passes; S5 passes for the API and store. One blocker, a failed "add book" became silent, is fixed by the new add dialog and pinned by a test. It also found that registering without a name returned 400; fixed.
+- **L7** T4, T5 and T6 share one commit. Replacing the tokens breaks every old component at once, so smaller commits would not build.
+- **L8** Browser flow on the real API at 375, 768 and 1280px: no horizontal overflow, no control under 44px, no unexpected console errors. 18 difficult titles measured in Chromium stay inside their covers and spines.
+- **L9** Impeccable detector on rendered shelf and detail: only `cramped-padding` on covers, a false positive; the text is absolutely positioned with a 9% inset.

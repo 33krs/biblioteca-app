@@ -1,29 +1,40 @@
+import { STATUSES, STATUS_LABEL } from '../lib/covers';
 import type { ReadingStatus } from '../types';
 
-const OPTIONS: [ReadingStatus | 'ALL', string][] = [
+type Filter = ReadingStatus | 'ALL';
+
+const OPTIONS: [Filter, string][] = [
   ['ALL', 'Todos'],
-  ['TO_READ', 'Por leer'],
-  ['READING', 'Leyendo'],
-  ['READ', 'Leído'],
+  ...STATUSES.map((status): [Filter, string] => [status, STATUS_LABEL[status]]),
 ];
 
 interface Props {
-  value: ReadingStatus | 'ALL';
-  onChange: (v: ReadingStatus | 'ALL') => void;
+  value: Filter;
+  onChange: (v: Filter) => void;
+  counts?: Record<Filter, number>;
 }
 
-export default function FilterTabs({ value, onChange }: Props) {
+export default function FilterTabs({ value, onChange, counts }: Props) {
   return (
-    <div className="flex gap-1 mb-6">
+    <div
+      role="group"
+      aria-label="Filtrar por estado de lectura"
+      className="mb-10 flex flex-wrap justify-between gap-x-3 gap-y-1 sm:justify-start sm:gap-x-6"
+    >
       {OPTIONS.map(([key, label]) => (
         <button
           key={key}
+          type="button"
+          aria-pressed={value === key}
           onClick={() => onChange(key)}
-          className={`font-label px-4 py-2 text-sm rounded-t-md transition-colors ${
-            value === key ? 'bg-brass text-ink' : 'bg-panel text-muted'
+          className={`flex min-h-11 items-center gap-1.5 border-b-[3px] font-semibold transition-colors duration-150 ${
+            value === key
+              ? 'border-cobalt text-ink'
+              : 'border-transparent text-soft hover:border-edge hover:text-ink'
           }`}
         >
-          {label}
+          <span>{label}</span>
+          {counts && <span className="font-normal text-soft">{counts[key]}</span>}
         </button>
       ))}
     </div>

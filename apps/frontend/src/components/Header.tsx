@@ -1,36 +1,64 @@
-import { Search } from 'lucide-react';
+import { LogOut, Plus, Search } from 'lucide-react';
 
 interface HeaderProps {
   total: number;
   readCount: number;
   query: string;
   onQueryChange: (q: string) => void;
+  onAdd: () => void;
   onLogout: () => void;
 }
 
-export default function Header({ total, readCount, query, onQueryChange, onLogout }: HeaderProps) {
+function summary(total: number, readCount: number): string {
+  if (total === 0) return 'Todavía no hay libros en tu estantería.';
+  const books = total === 1 ? '1 libro' : `${total} libros`;
+  if (readCount === 0) return `${books} en la estantería, ninguno leído todavía.`;
+  return `${books} en la estantería, ${readCount} ${readCount === 1 ? 'leído' : 'leídos'}.`;
+}
+
+export default function Header({
+  total,
+  readCount,
+  query,
+  onQueryChange,
+  onAdd,
+  onLogout,
+}: HeaderProps) {
   return (
-    <div className="flex items-end justify-between mb-8 flex-wrap gap-4">
+    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
       <div>
-        <h1 className="font-display text-4xl font-semibold text-paper">Mi biblioteca</h1>
-        <p className="font-label mt-1 text-sm text-muted">
-          {total} libros en la estantería · {readCount} leídos
-        </p>
+        <h1 className="heading text-4xl sm:text-5xl">Mi biblioteca</h1>
+        <p className="mt-2 text-soft">{summary(total, readCount)}</p>
       </div>
-      <div className="flex items-center gap-3">
-        <div className="relative">
-          <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
+      <div className="flex w-full flex-wrap items-center gap-3 sm:w-auto">
+        <div className="relative w-full sm:w-64">
+          <Search
+            size={18}
+            aria-hidden="true"
+            className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-soft"
+          />
           <input
+            type="search"
             value={query}
             onChange={(e) => onQueryChange(e.target.value)}
+            aria-label="Buscar en tu estantería"
             placeholder="Buscar título o autor"
-            className="font-sans pl-9 pr-3 py-2 rounded text-sm border w-56 bg-panel text-paper border-border focus:outline-none"
+            className="field pl-10"
           />
         </div>
-        <button onClick={onLogout} className="font-sans text-xs text-muted underline">
-          Cerrar sesión
+        <button type="button" onClick={onAdd} className="btn btn-primary flex-1 sm:flex-none">
+          <Plus size={20} aria-hidden="true" /> Añadir libro
+        </button>
+        <button
+          type="button"
+          onClick={onLogout}
+          className="btn btn-secondary"
+          aria-label="Cerrar sesión"
+          title="Cerrar sesión"
+        >
+          <LogOut size={20} aria-hidden="true" />
         </button>
       </div>
-    </div>
+    </header>
   );
 }

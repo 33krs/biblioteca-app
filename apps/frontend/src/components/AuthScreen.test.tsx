@@ -52,6 +52,21 @@ describe('AuthScreen', () => {
     await waitFor(() => expect(register).toHaveBeenCalledWith('a@test.com', 'password123', 'Ana'));
   });
 
+  it('permite registrarse sin nombre: no envía un texto vacío, que la API rechaza', async () => {
+    const register = vi.fn().mockResolvedValue(undefined);
+    mockStore({ register });
+
+    render(<AuthScreen />);
+    fireEvent.click(screen.getByText('¿No tienes cuenta? Regístrate'));
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'a@test.com' } });
+    fireEvent.change(screen.getByLabelText('Contraseña'), { target: { value: 'password123' } });
+    fireEvent.click(screen.getByText('Crear cuenta'));
+
+    await waitFor(() =>
+      expect(register).toHaveBeenCalledWith('a@test.com', 'password123', undefined),
+    );
+  });
+
   it('muestra el mensaje de error si login falla', async () => {
     const login = vi.fn().mockRejectedValue(new Error('Email o contraseña incorrectos'));
     mockStore({ login });

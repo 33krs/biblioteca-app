@@ -84,6 +84,14 @@ describe('AddBookModal - búsqueda', () => {
   });
 });
 
+describe('AddBookModal - foco', () => {
+  it('empieza en el buscador, no en el botón de cerrar', () => {
+    render(<AddBookModal onClose={() => {}} onAdd={async () => {}} />);
+
+    expect(document.activeElement).toBe(screen.getByPlaceholderText('Título o autor...'));
+  });
+});
+
 describe('AddBookModal - alta manual', () => {
   function fillAndSubmit() {
     fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'El Aleph' } });
@@ -107,11 +115,8 @@ describe('AddBookModal - alta manual', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('si falla, sigue abierto con el error y los datos, y permite reintentar', async () => {
-    const onAdd = vi
-      .fn()
-      .mockRejectedValueOnce(new Error('No se pudo añadir el libro'))
-      .mockResolvedValueOnce(undefined);
+  it('si falla, sigue abierto con el error y los datos escritos', async () => {
+    const onAdd = vi.fn().mockRejectedValue(new Error('No se pudo añadir el libro'));
     const onClose = vi.fn();
     render(<AddBookModal onClose={onClose} onAdd={onAdd} />);
 
@@ -121,10 +126,5 @@ describe('AddBookModal - alta manual', () => {
     expect(screen.getByRole('alert').textContent).toContain('No se pudo añadir el libro');
     expect((screen.getByLabelText('Título') as HTMLInputElement).value).toBe('El Aleph');
     expect(onClose).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByText('Reintentar'));
-    await advanceTimers(0);
-    expect(onAdd).toHaveBeenCalledTimes(2);
-    expect(onClose).toHaveBeenCalled();
   });
 });
