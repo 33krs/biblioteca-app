@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { X, Search, Loader2, AlertCircle } from 'lucide-react';
-import { searchBooks } from '../lib/api';
+import { ApiError, searchBooks } from '../lib/api';
 import type { GoogleBookResult, NewBookPayload } from '../types';
 
 interface Props {
   onClose: () => void;
-  onAdd: (payload: NewBookPayload) => void;
+  onAdd: (payload: NewBookPayload) => Promise<void>;
 }
 
 export default function AddBookModal({ onClose, onAdd }: Props) {
@@ -16,6 +16,10 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
   const [selected, setSelected] = useState<GoogleBookResult | null>(null);
   const [title, setTitle] = useState('');
   const [author, setAuthor] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<{ message: string; requestId: string | null } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (query.trim().length < 3 || selected) {
@@ -59,17 +63,28 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
     setQuery('');
   }
 
-  function submit() {
-    if (!title.trim()) return;
-    onAdd({
-      title: title.trim(),
-      author: author.trim() || 'Autor desconocido',
-      coverUrl: selected?.coverUrl,
-      isbn: selected?.isbn,
-      publishedYear: selected?.publishedYear,
-      description: selected?.description,
-      externalId: selected?.externalId,
-    });
+  async function submit() {
+    if (!title.trim() || saving) return;
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await onAdd({
+        title: title.trim(),
+        author: author.trim() || 'Autor desconocido',
+        coverUrl: selected?.coverUrl,
+        isbn: selected?.isbn,
+        publishedYear: selected?.publishedYear,
+        description: selected?.description,
+        externalId: selected?.externalId,
+      });
+    } catch (error) {
+      setSaveError({
+        message: error instanceof Error ? error.message : 'No se pudo añadir el libro',
+        requestId: error instanceof ApiError ? error.requestId : null,
+      });
+      setSaving(false);
+      return;
+    }
     onClose();
   }
 
@@ -189,8 +204,23 @@ export default function AddBookModal({ onClose, onAdd }: Props) {
           onChange={(e) => setAuthor(e.target.value)}
           className="font-sans w-full px-3 py-2 rounded border text-sm mb-4 bg-ink text-paper border-border focus:outline-none"
         />
+        {saveError && (
+          <div
+            className="mb-4 rounded border p-3 font-sans text-sm text-red-200 border-oxblood"
+            role="alert"
+          >
+            <p>{saveError.message}</p>
+            {saveError.requestId && (
+              <p className="mt-1 text-xs text-muted">ID de solicitud: {saveError.requestId}</p>
+            )}
+            <button onClick={() => void submit()} className="mt-2 text-xs underline">
+              Reintentar
+            </button>
+          </div>
+        )}
         <button
-          onClick={submit}
+          onClick={() => void submit()}
+          disabled={saving}
           className="font-sans w-full py-2 rounded text-sm font-medium bg-brass text-ink"
         >
           Añadir a la estantería
