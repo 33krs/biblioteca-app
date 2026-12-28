@@ -1,10 +1,10 @@
 import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { randomUUID } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
 import { Prisma } from '@prisma/client';
+import { uploadsDirectory } from '../config/uploads.js';
 import { prisma } from '../prismaClient.js';
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -13,8 +13,6 @@ import { logSafeEvent } from '../middleware/errorResponse.js';
 import { validateBody } from '../middleware/validate.js';
 import { createShelfItemSchema, updateShelfItemSchema } from '../schemas/shelf.js';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const uploadsDirectory = path.join(__dirname, '..', '..', 'uploads');
 const MAX_COVER_SIZE_BYTES = 5 * 1024 * 1024;
 
 const COVER_EXTENSION = {

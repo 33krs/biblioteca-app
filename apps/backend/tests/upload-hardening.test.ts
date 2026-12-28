@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { uploadsDirectory } from '../src/config/uploads.js';
 import { createCoverFilename, detectCoverExtension } from '../src/routes/shelf.js';
 
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -11,7 +11,6 @@ const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff, 0xdb]);
 const WEBP_SIGNATURE = Buffer.from([
   0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
 ]);
-const uploadsDirectory = fileURLToPath(new URL('../uploads', import.meta.url));
 
 describe('cover upload hardening', () => {
   it.each([

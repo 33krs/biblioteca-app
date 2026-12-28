@@ -1,9 +1,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { readdir, rm, unlink } from 'node:fs/promises';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { uploadsDirectory } from '../src/config/uploads.js';
 import { prisma } from '../src/prismaClient.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
@@ -23,7 +23,6 @@ prisma.$use(async (params, next) => {
   }
   return next(params);
 });
-const uploadsDirectory = fileURLToPath(new URL('../uploads', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff, 0xdb]);
 
@@ -44,9 +43,7 @@ afterEach(async () => {
   beforeShelfDelete = null;
   const entries = await readdir(uploadsDirectory);
   await Promise.all(
-    entries
-      .filter((entry) => entry !== '.gitkeep')
-      .map((entry) => rm(path.join(uploadsDirectory, entry), { force: true })),
+    entries.map((entry) => rm(path.join(uploadsDirectory, entry), { force: true })),
   );
 });
 
@@ -362,7 +359,7 @@ describe('POST /api/shelf/:id/cover', () => {
   }
 
   async function uploadedFiles() {
-    return (await readdir(uploadsDirectory)).filter((entry) => entry !== '.gitkeep');
+    return readdir(uploadsDirectory);
   }
 
   it('accepts a PNG by signature and assigns a UUID filename with its server-controlled extension', async () => {
