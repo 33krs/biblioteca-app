@@ -197,6 +197,21 @@ describe('App - búsqueda y filtros', () => {
     await settle();
 
     expect(document.activeElement).toBe(bookButton(/^Aura/));
+    expect(screen.getByText('«Aura» está en tu estantería.')).toBeTruthy();
+  });
+
+  it('avisa que el libro ya estaba y no lo repite', async () => {
+    await start([dune]);
+    vi.mocked(api.addBook).mockResolvedValue(dune);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Añadir libro' }));
+    fireEvent.change(screen.getByLabelText('Título'), { target: { value: 'Dune' } });
+    fireEvent.click(screen.getByText('Añadir a la estantería'));
+    await settle();
+
+    expect(screen.getByText('«Dune» ya estaba en tu estantería.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Dune/ })).toHaveLength(1);
+    expect(document.activeElement).toBe(bookButton(/^Dune/));
   });
 
   it('con la estantería vacía ofrece un solo botón para añadir y ningún buscador', async () => {

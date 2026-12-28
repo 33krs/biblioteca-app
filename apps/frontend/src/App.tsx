@@ -222,6 +222,8 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
           onClose={() => setAddOpen(false)}
           onAdd={async (payload) => {
             const added = await addBook(payload);
+            // The server returns the existing entry when the book is already shelved.
+            const alreadyShelved = books.some((book) => book.id === added.id);
             const shown =
               (filter === 'ALL' || filter === added.status) && matchesQuery(added, search);
             if (!shown) {
@@ -229,7 +231,9 @@ function Library({ onLogout }: { onLogout: () => Promise<void> }) {
               setQuery('');
             }
             lastAdded.current = added.id;
-            setNotice(`«${payload.title}» está en tu estantería.`);
+            setNotice(
+              `«${payload.title}» ${alreadyShelved ? 'ya estaba' : 'está'} en tu estantería.`,
+            );
           }}
         />
       )}
