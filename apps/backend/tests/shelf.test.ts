@@ -132,6 +132,59 @@ describe('POST /api/shelf', () => {
     expect(shelf.body).toHaveLength(1);
   });
 
+  it('guarda sin ISBN un libro cuyo ISBN ya pertenece a otro título', async () => {
+    const isbn = '9788437604572';
+    const first = await auth(request(app).post('/api/shelf'), true).send({
+      title: 'Rayuela',
+      author: 'Julio Cortázar',
+      isbn,
+    });
+
+    const res = await auth(request(app).post('/api/shelf'), true).send({
+      title: 'Rayuela (edición anotada)',
+      author: 'Julio Cortázar',
+      isbn,
+    });
+
+    expect(res.status).toBe(201);
+    expect(res.body.book).toMatchObject({
+      title: 'Rayuela (edición anotada)',
+      author: 'Julio Cortázar',
+      isbn: null,
+    });
+    expect(await prisma.book.findUnique({ where: { isbn } })).toMatchObject({
+      id: first.body.book.id,
+      title: 'Rayuela',
+    });
+
+    const shelf = await auth(request(app).get('/api/shelf'));
+    expect(shelf.body).toHaveLength(2);
+  });
+
+  it('guarda los dos libros cuando comparten un ISBN y se añaden a la vez', async () => {
+    const isbn = '9788437604572';
+    const responses = await Promise.all(
+      ['Rayuela', 'Bestiario'].map((title) =>
+        auth(request(app).post('/api/shelf'), true).send({ title, author: 'Julio Cortázar', isbn }),
+      ),
+    );
+
+    expect(responses.map((response) => response.status)).toEqual([201, 201]);
+    expect(await prisma.book.count()).toBe(2);
+    expect(await prisma.book.count({ where: { isbn } })).toBe(1);
+  });
+
+  it('reutiliza el libro cuando coinciden título, autor e ISBN', async () => {
+    const book = { title: 'Rayuela', author: 'Julio Cortázar', isbn: '9788437604572' };
+
+    const first = await auth(request(app).post('/api/shelf'), true).send(book);
+    const second = await auth(request(app).post('/api/shelf'), true).send(book);
+
+    expect(second.status).toBe(201);
+    expect(second.body.id).toBe(first.body.id);
+    expect(second.body.book.isbn).toBe(book.isbn);
+  });
+
   it('dos usuarios distintos pueden tener el mismo libro en su estantería', async () => {
     await auth(request(app).post('/api/shelf'), true).send({
       title: 'Dune',

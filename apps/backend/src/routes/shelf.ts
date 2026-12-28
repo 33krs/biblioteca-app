@@ -4,6 +4,7 @@ import path from 'path';
 import { fileURLToPath } from 'url';
 import { randomUUID } from 'node:crypto';
 import { unlink, writeFile } from 'node:fs/promises';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../prismaClient.js';
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js';
 import { requireCsrf } from '../middleware/csrf.js';
@@ -97,6 +98,14 @@ async function removeObsoleteCover(customCoverUrl: string | null): Promise<void>
   }
 }
 
+function isIsbnTaken(error: unknown): boolean {
+  if (!(error instanceof Prisma.PrismaClientKnownRequestError) || error.code !== 'P2002') {
+    return false;
+  }
+  const target = error.meta?.target;
+  return Array.isArray(target) && target.includes('isbn');
+}
+
 // GET /api/shelf - lista los libros del usuario
 router.get(
   '/',
@@ -120,18 +129,26 @@ router.post(
       return res.status(400).json({ error: 'title y author son obligatorios' });
     }
 
-    const book = await prisma.book.upsert({
-      where: { title_author: { title, author } },
-      update: {},
-      create: {
-        title,
-        author,
-        defaultCoverUrl: coverUrl || null,
-        isbn: isbn || null,
-        publishedYear: publishedYear || null,
-        description: description || null,
-        externalId: externalId || null,
-      },
+    const saveBook = (bookIsbn: string | null) =>
+      prisma.book.upsert({
+        where: { title_author: { title, author } },
+        update: {},
+        create: {
+          title,
+          author,
+          defaultCoverUrl: coverUrl || null,
+          isbn: bookIsbn,
+          publishedYear: publishedYear || null,
+          description: description || null,
+          externalId: externalId || null,
+        },
+      });
+
+    // The add form keeps the search result's ISBN after the title or author is retyped.
+    // When another book already holds it, keep what the user wrote and drop the ISBN.
+    const book = await saveBook(isbn || null).catch((error: unknown) => {
+      if (!isIsbnTaken(error)) throw error;
+      return saveBook(null);
     });
 
     const userBook = await prisma.userBook.upsert({
