@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import request from 'supertest';
 import { createApp } from '../src/app.js';
+import { prisma } from '../src/prismaClient.js';
 
 vi.mock('node:fs/promises', async (importOriginal) => {
   const actual = await importOriginal<typeof import('node:fs/promises')>();
@@ -11,6 +12,17 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 });
 
 const app = createApp();
+
+// One-shot hook that runs right before the next shelf item is deleted.
+let beforeShelfDelete: (() => Promise<void>) | null = null;
+prisma.$use(async (params, next) => {
+  if (params.model === 'UserBook' && params.action === 'delete' && beforeShelfDelete) {
+    const hook = beforeShelfDelete;
+    beforeShelfDelete = null;
+    await hook();
+  }
+  return next(params);
+});
 const uploadsDirectory = fileURLToPath(new URL('../uploads', import.meta.url));
 const PNG_SIGNATURE = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const JPEG_SIGNATURE = Buffer.from([0xff, 0xd8, 0xff, 0xdb]);
@@ -29,6 +41,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
+  beforeShelfDelete = null;
   const entries = await readdir(uploadsDirectory);
   await Promise.all(
     entries
@@ -407,6 +420,107 @@ describe('POST /api/shelf/:id/cover', () => {
     expect(await uploadedFiles()).toEqual([]);
     const shelf = await auth(request(app).get('/api/shelf'));
     expect(shelf.body[0].customCoverUrl).toBeNull();
+  });
+
+  it('al eliminar un libro borra su portada y conserva las de otros', async () => {
+    const deletedItem = await createShelfItem('Dune');
+    const keptItem = await createShelfItem('Foundation');
+    await uploadCover(deletedItem.id, PNG_SIGNATURE, 'deleted-cover.png');
+    const keptUpload = await uploadCover(keptItem.id, JPEG_SIGNATURE, 'kept-cover.jpg');
+
+    const res = await auth(request(app).delete(`/api/shelf/${deletedItem.id}`), true);
+
+    expect(res.status).toBe(204);
+    expect(await uploadedFiles()).toEqual([
+      keptUpload.body.customCoverUrl.replace('/uploads/', ''),
+    ]);
+  });
+
+  it('confirma que eliminó el libro aunque falle el borrado de la portada', async () => {
+    const item = await createShelfItem();
+    await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.mocked(unlink).mockRejectedValueOnce(
+      Object.assign(new Error('sensitive filesystem path'), { code: 'EACCES' }),
+    );
+
+    const res = await auth(request(app).delete(`/api/shelf/${item.id}`), true);
+    const shelf = await auth(request(app).get('/api/shelf'));
+
+    expect(res.status).toBe(204);
+    expect(shelf.body).toEqual([]);
+    expect(errorLog).toHaveBeenCalledWith(
+      expect.stringContaining('"event":"cover_cleanup_failed"'),
+    );
+    expect(errorLog.mock.calls.flat().join(' ')).not.toContain('sensitive filesystem path');
+    errorLog.mockRestore();
+  });
+
+  it('borra también una portada subida mientras se eliminaba el libro', async () => {
+    const item = await createShelfItem();
+    await uploadCover(item.id, PNG_SIGNATURE, 'first-cover.png');
+    let uploadStatus = 0;
+    beforeShelfDelete = async () => {
+      uploadStatus = (await uploadCover(item.id, JPEG_SIGNATURE, 'late-cover.jpg')).status;
+    };
+
+    const res = await auth(request(app).delete(`/api/shelf/${item.id}`), true);
+
+    expect(uploadStatus).toBe(200);
+    expect(res.status).toBe(204);
+    expect(await uploadedFiles()).toEqual([]);
+  });
+
+  it('un DELETE rechazado o fallido conserva la portada', async () => {
+    const item = await createShelfItem();
+    const upload = await uploadCover(item.id, PNG_SIGNATURE, 'cover.png');
+    const other = await request(app)
+      .post('/api/auth/register')
+      .send({ email: 'other@test.com', password: 'password123' });
+    const otherCookies = other.headers['set-cookie'] as unknown as string[];
+    const otherCsrf = decodeURIComponent(
+      otherCookies
+        .find((cookie) => cookie.startsWith('biblioteca.csrf='))!
+        .split(';', 1)[0]
+        .split('=')
+        .slice(1)
+        .join('='),
+    );
+    const url = `/api/shelf/${item.id}`;
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const anonymous = await request(app).delete(url);
+    const withoutCsrf = await auth(request(app).delete(url));
+    const foreign = await request(app)
+      .delete(url)
+      .set('Cookie', otherCookies)
+      .set('X-CSRF-Token', otherCsrf);
+    beforeShelfDelete = async () => {
+      throw new Error('database unavailable');
+    };
+    const databaseFailure = await auth(request(app).delete(url), true);
+
+    expect([anonymous, withoutCsrf, foreign, databaseFailure].map((res) => res.status)).toEqual([
+      401, 403, 404, 500,
+    ]);
+    expect(await uploadedFiles()).toEqual([upload.body.customCoverUrl.replace('/uploads/', '')]);
+    errorLog.mockRestore();
+  });
+
+  it('eliminar sin portada o con el archivo ya ausente responde 204 sin errores', async () => {
+    const withoutCover = await createShelfItem('Dune');
+    const missingFile = await createShelfItem('Foundation');
+    const upload = await uploadCover(missingFile.id, PNG_SIGNATURE, 'cover.png');
+    await rm(path.join(uploadsDirectory, upload.body.customCoverUrl.replace('/uploads/', '')));
+    const errorLog = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    for (const item of [withoutCover, missingFile]) {
+      const res = await auth(request(app).delete(`/api/shelf/${item.id}`), true);
+      expect(res.status).toBe(204);
+    }
+
+    expect(errorLog).not.toHaveBeenCalled();
+    errorLog.mockRestore();
   });
 
   it('actualizar otros campos no toca la portada personalizada', async () => {

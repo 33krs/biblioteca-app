@@ -175,7 +175,9 @@ router.delete(
     const owned = await findOwnedUserBook(id, req.userId!);
     if (!owned) return res.status(404).json({ error: 'No encontrado' });
 
-    await prisma.userBook.delete({ where: { id } });
+    // Use the deleted row: an upload may have replaced the cover since it was read.
+    const deleted = await prisma.userBook.delete({ where: { id } });
+    await removeObsoleteCover(deleted.customCoverUrl);
     res.status(204).send();
   }),
 );
