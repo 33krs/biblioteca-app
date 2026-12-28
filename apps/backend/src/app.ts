@@ -1,16 +1,13 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import path from 'path';
-import { fileURLToPath } from 'url';
+import { uploadsDirectory } from './config/uploads.js';
 import shelfRouter from './routes/shelf.js';
 import booksRouter from './routes/googleBooks.js';
 import authRouter from './routes/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import { requestId } from './middleware/requestId.js';
 import { checkDatabaseReadiness, type ReadinessProbe } from './readiness.js';
-
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // El frontend siempre llega al backend a través de un proxy same-origin (el
 // dev server de Vite o Nginx en docker-compose.conf), nunca directo desde el
@@ -39,7 +36,7 @@ export function createApp(readinessProbe: ReadinessProbe = checkDatabaseReadines
   app.use(express.json());
   app.use(
     '/uploads',
-    express.static(path.join(__dirname, '..', 'uploads'), {
+    express.static(uploadsDirectory, {
       setHeaders(response) {
         response.setHeader('X-Content-Type-Options', 'nosniff');
       },
